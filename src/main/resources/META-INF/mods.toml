@@ -13,16 +13,16 @@ description = '''
 
 '''
 
-[[dependencies.forge-exporter]]
+[[dependencies."${mod_id}"]]
 modId = "forge"
 mandatory = true
-versionRange = "[38,)"
+versionRange = "${forge_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.forge-exporter]]
+[[dependencies."${mod_id}"]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[1.20,1.21)"
+versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"

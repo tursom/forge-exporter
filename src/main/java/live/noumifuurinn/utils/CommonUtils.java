@@ -102,7 +102,7 @@ public class CommonUtils {
         public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
             for (Consumer<Player> consumer : playerJoinHandlers) {
                 try {
-                    consumer.accept(event.getEntity());
+                    consumer.accept(event.getPlayer());
                 } catch (Exception e) {
                     log.warn("Error in player join event handler", e);
                 }
@@ -113,7 +113,7 @@ public class CommonUtils {
         public void onPlayerLeave(PlayerEvent.PlayerLoggedOutEvent event) {
             for (Consumer<Player> consumer : playerLeaveHandlers) {
                 try {
-                    consumer.accept(event.getEntity());
+                    consumer.accept(event.getPlayer());
                 } catch (Exception e) {
                     log.warn("Error in player leave event handler", e);
                 }
