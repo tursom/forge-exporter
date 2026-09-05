@@ -1,8 +1,35 @@
+// 加载器插件来自各自的官方 Maven 仓库，普通 Gradle 插件仍从插件门户解析。
 pluginManagement {
     repositories {
         gradlePluginPortal()
         maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
     }
 }
 
 rootProject.name = 'forge-exporter'
+include ':core'
+
+// 一次 Gradle 调用只配置一个游戏版本，避免多个加载器插件和游戏依赖互相污染。
+// target=core 是不包含 Minecraft 的测试入口，仍运行现代传输和共享适配层测试。
+def selectedTarget = providers.gradleProperty('target').getOrElse('forge-1.20.1')
+if (selectedTarget == 'core') {
+    include ':transport-jetty', ':adapter-tests'
+} else {
+    // 先校验矩阵键再创建项目目录，拼错目标不能静默退回默认版本。
+    def matrix = new groovy.json.JsonSlurper().parse(file('gradle/targets.json'))
+    if (!matrix.containsKey(selectedTarget)) {
+        throw new GradleException("Unknown target '${selectedTarget}'. Choose core or one of: ${matrix.keySet().join(', ')}")
+    }
+    include ':platform'
+    // Java 8 目标不能引入 Jetty 12，必须连子项目及其依赖一起排除。
+    if (matrix[selectedTarget].java >= 17) {
+        include ':transport-jetty'
+    }
+    // ForgeGradle 部分辅助输出相对于 projectDir，而非 buildDirectory。
+    // 同时隔离这两个目录，才能在切换版本时避免缓存和重映射文件串用。
+    // 实际构建脚本仍共享仓库中的 platform/build.gradle，不复制构建逻辑。
+    project(':platform').projectDir = file("build/${selectedTarget}/work")
+    project(':platform').projectDir.mkdirs()
+    project(':platform').buildFileName = '../../../platform/build.gradle'
+}

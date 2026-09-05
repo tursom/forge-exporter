@@ -1,58 +1,78 @@
-name: Build and Save JARs
+name: 构建与验证
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
   pull_request:
-    branches:
-      - master
+  workflow_dispatch:
+
+# 仅构建和上传检查后的产物，不创建发布或推送代码。
+permissions:
+  contents: read
 
 jobs:
-  build:
+  # CI 与本地构建读取同一份矩阵，新增版本不需要另维护一份工作流列表。
+  matrix:
     runs-on: ubuntu-latest
-
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
-      # 检出代码
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      - id: targets
+        name: 读取固定版本的目标矩阵
+        run: echo "targets=$(jq -c 'keys' gradle/targets.json)" >> "$GITHUB_OUTPUT"
 
-      # 设置 Java 17
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
+  # 不加载游戏插件即可运行核心、HTTP 传输和共享适配层测试。
+  # 同时安装三套 JDK：最后列出的 21 运行 Gradle，工具链按目标选择编译/测试 JVM。
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      # 缓存 Gradle
-      - name: Cache Gradle
-        uses: actions/cache@v3
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 测试核心、传输和共享适配层
+        run: bash gradlew -Ptarget=core build --stacktrace
+      - name: 在 Java 8 上验证旧版运行兼容性
+        run: bash gradlew -Ptarget=core -PcoreTestJavaVersion=8 :core:test --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          path: ~/.gradle/caches
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle
+          name: core-test-results
+          path: |
+            core/build/reports/tests/
+            transport-jetty/build/reports/tests/
+            adapter-tests/build/reports/tests/
+          if-no-files-found: warn
 
-      # 构建项目
-      - name: Build with Gradle
-        run: bash gradlew build
-
-      # 保存 jar 包
-      - name: Save JARs
-        run: |
-          mkdir -p jars
-          cp build/libs/*.jar jars/
-          # 重命名去掉 -all 后缀
-          for file in jars/*-all.jar; do
-            if [ -f "$file" ]; then
-              mv "$file" "${file%-all.jar}.jar"
-            fi
-          done
-        shell: bash
-
-      # 上传 jar 包到 GitHub Actions 的工件
-      - name: Upload JARs
-        uses: actions/upload-artifact@v4
+  # 各平台独立构建；某个版本失败不取消其余版本，便于看到完整兼容结果。
+  platform:
+    needs: matrix
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.matrix.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          name: built-jars
-          path: jars
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 构建并检查包含依赖的可安装 JAR
+        run: bash gradlew -Ptarget=${{ matrix.target }} build --stacktrace
+      # 只上传 libs 下带目标名称的安装包，绝不把 devlibs 中的薄 JAR 当作发布产物。
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forgeexporter-${{ matrix.target }}
+          path: build/${{ matrix.target }}/libs/forgeexporter-*-${{ matrix.target }}.jar
+          if-no-files-found: error

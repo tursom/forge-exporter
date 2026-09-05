@@ -1,0 +1,30 @@
+# NeoForge 1.21.1 的元数据模板，资源名为 META-INF/neoforge.mods.toml。
+# 顶层 loaderVersion 的下界 1 是 javafml 语言加载器约束；即使名称相同，也不是构建参数中的
+# 完整 NeoForge loaderVersion，更不是 minecraftVersion，三者分别服务于不同兼容性检查。
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+# 固定模组 ID 必须与 Java 入口 MODID 和依赖表后缀一致；modVersion 由项目发布版本展开。
+[[mods]]
+modId = "forgeexporter"
+version = "${modVersion}"
+displayName = "Forge Exporter"
+description = '''Server-side Minecraft metrics for Prometheus.'''
+
+# 依赖的 modId 为 neoforge，required 表示必需，版本区间包含指定的 NeoForge 最低完整版本。
+# NONE 不增加加载顺序要求，BOTH 是依赖的适用侧，不代表客户端必须安装服务端指标模组。
+[[dependencies.forgeexporter]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${loaderVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+# Minecraft 使用精确版本区间，由目标矩阵的 minecraftVersion 展开，不沿用 NeoForge 版本号。
+[[dependencies.forgeexporter]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "BOTH"

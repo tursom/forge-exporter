@@ -1,0 +1,28 @@
+# NeoForge 1.21.8 和 1.21.11 使用的新式元数据模板，资源名仍为 META-INF/neoforge.mods.toml。
+# 本模板不声明旧式顶层 modLoader/loaderVersion；不要因复用其他模板而补回这些字段。
+# 依赖中的 loaderVersion 参数是完整 NeoForge 版本，Minecraft 兼容性另由 minecraftVersion 指定。
+license = "MIT"
+
+# 本模组固定 ID 与 Java 入口及依赖表后缀一致；modVersion 仅展开为 Forge Exporter 自身的版本。
+[[mods]]
+modId = "forgeexporter"
+version = "${modVersion}"
+displayName = "Forge Exporter"
+description = '''Server-side Minecraft metrics for Prometheus.'''
+
+# 此处 modId 是所需加载器的模组 ID；required 声明必需，区间包含 NeoForge 最低完整版本。
+# NONE 不强制加载次序，BOTH 描述依赖在两侧的适用性，不要求客户端安装此服务端指标模组。
+[[dependencies.forgeexporter]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${loaderVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+# 游戏依赖采用单版本方括号区间，精确对应构建目标，不能与 NeoForge 的下界开放区间混用。
+[[dependencies.forgeexporter]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "BOTH"

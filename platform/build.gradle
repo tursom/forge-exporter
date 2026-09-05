@@ -1,0 +1,303 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+import org.gradle.api.attributes.Usage
+
+// buildscript 在项目配置之前解析插件，因此这里独立读取目标矩阵。
+// 每次只把选中加载器的构建插件加入类路径，不同时加载三个游戏构建体系。
+buildscript {
+    def targetName = providers.gradleProperty('target').getOrElse('forge-1.20.1')
+    def matrix = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/targets.json'))
+    def selected = matrix[targetName]
+    if (selected == null) {
+        throw new GradleException("Unknown target '${targetName}'. Choose core or one of: ${matrix.keySet().join(', ')}")
+    }
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+        maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+    dependencies {
+        classpath 'com.gradleup.shadow:shadow-gradle-plugin:8.3.6'
+        switch (selected.loader) {
+            case 'forge':
+                classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
+                break
+            case 'neogradle':
+                classpath 'net.neoforged.gradle:userdev:7.0.192'
+                break
+            case 'moddev':
+                classpath 'net.neoforged.moddev:net.neoforged.moddev.gradle.plugin:2.0.146'
+                break
+        }
+    }
+}
+
+// 这不是通用 JAR 的运行时版本判断，而是编译之前选择源码与依赖。
+// 每个目标使用独立输出目录；projectDir 的额外隔离由 settings.gradle 完成。
+def targetName = providers.gradleProperty('target').getOrElse('forge-1.20.1')
+def selected = new JsonSlurper().parse(rootProject.file('gradle/targets.json'))[targetName]
+layout.buildDirectory = rootProject.layout.projectDirectory.dir("build/${targetName}")
+apply plugin: 'java'
+apply plugin: 'com.gradleup.shadow'
+apply plugin: [forge: 'net.minecraftforge.gradle', neogradle: 'net.neoforged.gradle.userdev', moddev: 'net.neoforged.moddev'][selected.loader]
+
+// 编译目标的 Java 版本与运行 Gradle 的 JDK 分离。
+// Java 8 使用自己的编译器；该编译器没有 --release 参数，因此只对现代目标设置它。
+base.archivesName = 'forgeexporter'
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(selected.java as int)
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    if (selected.java != 8) {
+        options.release = selected.java as int
+    }
+}
+
+if (selected.loader == 'forge') {
+    minecraft {
+        mappings channel: 'official', version: selected.minecraftVersion
+        // 禁用普通薄 JAR 的默认重映射，后面仅重映射并分发包含依赖的 Shadow JAR。
+        reobf = false
+    }
+    dependencies {
+        minecraft "net.minecraftforge:forge:${selected.minecraftVersion}-${selected.loaderVersion}"
+    }
+} else if (selected.loader == 'neogradle') {
+    dependencies {
+        implementation "net.neoforged:neoforge:${selected.loaderVersion}"
+    }
+} else {
+    neoForge {
+        version = selected.loaderVersion
+        mods {
+            forgeexporter {
+                sourceSet sourceSets.main
+            }
+        }
+    }
+}
+
+// embedded 只收集明确允许内置的核心与传输依赖，不继承 runtimeClasspath。
+// 反向让 implementation 继承 embedded，是为了编译能看到这些库，
+// 而不是把 Minecraft、加载器或它们庞大的依赖树打包进模组。
+configurations {
+    embedded {
+        canBeConsumed = false
+        canBeResolved = true
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        }
+    }
+    implementation.extendsFrom embedded
+}
+dependencies {
+    embedded project(':core')
+    if (selected.java >= 17) {
+        embedded project(':transport-jetty')
+    }
+}
+
+// 模板参数只描述已知的类型、事件名和方法名差异。
+// 生成后仍是普通 Java 源码，错误会在目标版本编译时暴露，而不是留到运行时反射探测。
+def isForge = selected.loader == 'forge'
+def templateParameters = [
+    specImport: isForge ? 'net.minecraftforge.common.ForgeConfigSpec' : 'net.neoforged.neoforge.common.ModConfigSpec',
+    specType: isForge ? 'ForgeConfigSpec' : 'ModConfigSpec',
+    lifecyclePackage: isForge ? (selected.legacyLifecycle ? 'net.minecraftforge.fml.event.server' : 'net.minecraftforge.event.server') : 'net.neoforged.neoforge.event.server',
+    startedEvent: selected.legacyLifecycle ? 'FMLServerStartedEvent' : 'ServerStartedEvent',
+    stoppingEvent: selected.legacyLifecycle ? 'FMLServerStoppingEvent' : 'ServerStoppingEvent',
+    worldImport: selected.legacyLifecycle ? 'net.minecraft.world.server.ServerWorld' : 'net.minecraft.server.level.ServerLevel',
+    worldType: selected.legacyLifecycle ? 'ServerWorld' : 'ServerLevel',
+    playerImport: selected.legacyLifecycle ? 'net.minecraft.entity.player.ServerPlayerEntity' : 'net.minecraft.server.level.ServerPlayer',
+    playerType: selected.legacyLifecycle ? 'ServerPlayerEntity' : 'ServerPlayer',
+    playerAccessor: selected.minecraftVersion in ['1.16.5', '1.18.2'] ? 'getPlayer' : 'getEntity',
+    entityImport: selected.legacyLifecycle ? 'net.minecraft.entity.Entity' : 'net.minecraft.world.entity.Entity'
+]
+// 生命周期模板和资源模板可以分开选择，例如旧 Forge 入口仍使用 Forge 的资源目录。
+// Sync 会清除目标生成目录中的过时文件，避免模板切换后残留另一个版本的类。
+def entrypointTemplate = selected.entrypointTemplate ?: selected.template
+def generatedAdapters = tasks.register('generateAdapters', Sync) {
+    inputs.properties(templateParameters)
+    from(rootProject.file("adapters/templates/${entrypointTemplate}")) {
+        include '**/*.java'
+        expand(templateParameters)
+    }
+    from(rootProject.file('adapters/templates/sampling')) {
+        include '**/*.java'
+        expand(templateParameters)
+    }
+    from(rootProject.file('adapters/templates/config')) {
+        include '**/*.java'
+        expand(templateParameters)
+    }
+    into layout.buildDirectory.dir('generated/sources/adapters')
+    doFirst {
+        ["adapters/templates/${entrypointTemplate}/live/noumifuurinn/ForgeExporter.java",
+         'adapters/templates/sampling/live/noumifuurinn/MinecraftSnapshots.java',
+         'adapters/templates/config/live/noumifuurinn/Config.java'].each { path ->
+            if (!rootProject.file(path).isFile()) {
+                throw new GradleException("Missing adapter template: ${path}")
+            }
+        }
+    }
+}
+// 源码由共享采样协调、版本路径/标识符适配、传输工厂和生成的加载器入口共同组成。
+// 将任务提供者作为源码目录也建立了生成源码先于编译的任务依赖。
+sourceSets.main {
+    java.setSrcDirs([rootProject.file('adapters/common/java'),
+                     rootProject.file("adapters/versioned/${selected.sourceVariant}"),
+                     rootProject.file("adapters/transport/${selected.java >= 17 ? 'jetty' : 'jdk'}"), generatedAdapters])
+    resources.setSrcDirs([rootProject.file("adapters/resources/${selected.resourceTemplate ?: selected.template}")])
+}
+
+// 不同 NeoForge 世代的元数据文件名和语言加载器声明不同，不能共用固定 mods.toml。
+// 游戏与加载器约束、模组版本以及 Forge 资源/数据包格式都从本次矩阵行展开。
+def metadataPath = selected.template == 'neoforge' ? 'META-INF/neoforge.mods.toml' : 'META-INF/mods.toml'
+def resourceParameters = [
+    minecraftVersion: selected.minecraftVersion,
+    loaderVersion: selected.loaderVersion,
+    modVersion: project.version.toString(),
+    loaderMajor: selected.loaderMajor.toString(),
+    dataPackFormat: selected.dataPackFormat ?: 0,
+    resourcePackFormat: selected.resourcePackFormat ?: 0
+]
+tasks.named('processResources') {
+    inputs.properties(resourceParameters)
+    filesMatching([metadataPath, 'pack.mcmeta']) {
+        expand(resourceParameters)
+    }
+}
+
+// 消除 ZIP 条目时间戳和遍历顺序差异，减少无关的产物哈希波动。
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+// 薄 JAR 仅供开发使用，放在独立目录，避免 CI 或维护者误把缺依赖的文件装服。
+tasks.named('jar') {
+    archiveClassifier = 'dev-thin'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+    manifest.attributes('Implementation-Version': project.version, 'FMLModType': 'MOD')
+}
+// 第三方库统一移到本模组命名空间，避免整合包中其他版本的同名库发生类加载冲突。
+// 重定位不是字节码降级；Java 版本是否兼容仍须逐类检查。
+def relocatedPackages = ['io.micrometer', 'io.prometheus', 'org.HdrHistogram', 'org.LatencyUtils',
+                         'com.google.protobuf', 'org.eclipse.jetty', 'org.slf4j']
+def relocationRoot = "${project.group}.lib"
+def installableJar = tasks.named('shadowJar') {
+    archiveFileName = "forgeexporter-${project.version}-${targetName}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    configurations = [project.configurations.embedded]
+    // 合并服务发现文件，让 Prometheus 等库的提供者仍能被找到。
+    // 原始签名和模块描述对应未重定位的库，不能原样带入新的合并产物。
+    mergeServiceFiles()
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/INDEX.LIST'
+    exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+    relocatedPackages.each { namespace ->
+        relocate namespace, "${relocationRoot}.${namespace}"
+    }
+}
+// Forge 生产环境需要 SRG 名称，必须在合并依赖之后对最终 JAR 重映射。
+// NeoForge 的这些目标不走 ForgeGradle 的重映射流程。
+if (isForge) {
+    reobf {
+        shadowJar {}
+    }
+    installableJar.configure {
+        finalizedBy 'reobfShadowJar'
+    }
+}
+
+// 检查的是可安装的最终文件，而不是源码或薄 JAR。
+// 同时挂到 assemble/check，保证本地构建和 CI 都执行同一套发布前检查。
+def verifyArchive = tasks.register('verifyArchive') {
+    group = 'verification'
+    description = '检查最终可安装 JAR 的元数据、重定位依赖和字节码版本。'
+    dependsOn installableJar
+    if (isForge) {
+        dependsOn 'reobfShadowJar'
+    }
+    inputs.file(installableJar.flatMap { it.archiveFile })
+    inputs.properties(resourceParameters + [target: targetName])
+    doLast {
+        def archive = installableJar.get().archiveFile.get().asFile
+        new ZipFile(archive).withCloseable { zip ->
+            def names = zip.entries().collect { it.name } as Set
+            def relocationPath = relocationRoot.replace('.', '/')
+            // 逐项确认入口、核心和 Prometheus 运行库存在；现代目标还必须包含 Jetty。
+            def required = [
+                metadataPath,
+                'live/noumifuurinn/ForgeExporter.class',
+                'live/noumifuurinn/Config.class',
+                'live/noumifuurinn/MinecraftSnapshots.class',
+                'live/noumifuurinn/WorldIdentity.class',
+                'live/noumifuurinn/MetricsTransport.class',
+                'live/noumifuurinn/exporter/ExporterRuntime.class',
+                'live/noumifuurinn/exporter/ExporterSettings.class',
+                "${relocationPath}/io/micrometer/prometheusmetrics/PrometheusMeterRegistry.class".toString(),
+                "${relocationPath}/io/prometheus/metrics/model/registry/PrometheusRegistry.class".toString()
+            ]
+            if (isForge) {
+                required.add('pack.mcmeta')
+            }
+            if (selected.java >= 17) {
+                required.add('live/noumifuurinn/exporter/JettyMetricsEndpoint.class')
+                required.add("${relocationPath}/org/eclipse/jetty/server/Server.class".toString())
+                required.add("${relocationPath}/org/slf4j/LoggerFactory.class".toString())
+            }
+            def missing = required.findAll { !names.contains(it) }
+            if (!missing.empty) {
+                throw new GradleException("Incomplete installable archive ${archive.name}: missing ${missing}")
+            }
+            if (isForge) {
+                def pack = new JsonSlurper().parseText(zip.getInputStream(zip.getEntry('pack.mcmeta')).getText('UTF-8')).pack
+                if (pack['forge:data_pack_format'] != selected.dataPackFormat ||
+                    pack['forge:resource_pack_format'] != selected.resourcePackFormat) {
+                    throw new GradleException('Forge resource/data pack format does not match the target')
+                }
+            }
+            def metadata = zip.getInputStream(zip.getEntry(metadataPath)).getText('UTF-8')
+            if (!(metadata =~ /(?m)^\s*modId\s*=\s*["']forgeexporter["']/).find() || metadata.contains('${')) {
+                throw new GradleException('Mod metadata has the wrong mod ID or unexpanded placeholders')
+            }
+            if (!metadata.contains(selected.minecraftVersion) || !metadata.contains(project.version.toString())) {
+                throw new GradleException('Mod metadata does not declare the selected Minecraft/mod version')
+            }
+            // 防止把游戏/加载器打入模组，也防止某个内置库漏做包名重定位。
+            def forbiddenPrefixes = ['net/minecraft/', 'net/minecraftforge/', 'net/neoforged/', 'cpw/mods/'] +
+                relocatedPackages.collect { it.replace('.', '/') + '/' }
+            def leaked = names.findAll { name ->
+                name.endsWith('.class') && forbiddenPrefixes.any { name.startsWith(it) }
+            }
+            if (!leaked.empty) {
+                throw new GradleException("Unrelocated libraries or bundled loader/Minecraft classes: ${leaked.take(10)}")
+            }
+            // Java 8/17/21 的 class major 分别为 52/61/65，即 Java 主版本加 44。
+            // 检查所有基础类，而不只看自有源码；多版本 JAR 的可选目录不属于基础字节码。
+            names.findAll { it.endsWith('.class') && !it.startsWith('META-INF/versions/') }.each { name ->
+                zip.getInputStream(zip.getEntry(name)).withCloseable { stream ->
+                    def header = new DataInputStream(stream)
+                    header.readInt()
+                    header.readUnsignedShort()
+                    def major = header.readUnsignedShort()
+                    if (major > (selected.java as int) + 44) {
+                        throw new GradleException("${name} requires Java ${major - 44}, target requires Java ${selected.java}")
+                    }
+                }
+            }
+            def wrongMetadata = metadataPath == 'META-INF/mods.toml' ? 'META-INF/neoforge.mods.toml' : 'META-INF/mods.toml'
+            if (names.contains(wrongMetadata)) {
+                throw new GradleException("Unexpected loader metadata: ${wrongMetadata}")
+            }
+        }
+        logger.lifecycle("Verified installable archive: ${archive}")
+    }
+}
+tasks.named('check') { dependsOn verifyArchive }
+tasks.named('assemble') { dependsOn verifyArchive }
+// 项目目录位于本目标 build 目录内，清理后重建空目录供后续构建使用。
+tasks.named('clean') {
+    doLast { project.projectDir.mkdirs() }
+}

@@ -1,0 +1,10 @@
+{
+  "forge-1.16.5": {"loader": "forge", "minecraftVersion": "1.16.5", "loaderVersion": "36.2.42", "java": 8, "loaderMajor": 36, "template": "forge", "entrypointTemplate": "forge-legacy", "sourceVariant": "legacy", "legacyLifecycle": true, "dataPackFormat": 6, "resourcePackFormat": 6},
+  "forge-1.18.2": {"loader": "forge", "minecraftVersion": "1.18.2", "loaderVersion": "40.3.12", "java": 17, "loaderMajor": 40, "template": "forge", "sourceVariant": "classic", "dataPackFormat": 9, "resourcePackFormat": 8},
+  "forge-1.19.2": {"loader": "forge", "minecraftVersion": "1.19.2", "loaderVersion": "43.5.2", "java": 17, "loaderMajor": 43, "template": "forge", "sourceVariant": "classic", "dataPackFormat": 10, "resourcePackFormat": 9},
+  "forge-1.20.1": {"loader": "forge", "minecraftVersion": "1.20.1", "loaderVersion": "47.4.23", "java": 17, "loaderMajor": 47, "template": "forge", "sourceVariant": "classic", "dataPackFormat": 15, "resourcePackFormat": 15},
+  "neoforge-1.20.4": {"loader": "neogradle", "minecraftVersion": "1.20.4", "loaderVersion": "20.4.251", "java": 17, "loaderMajor": 2, "template": "neoforge-legacy", "sourceVariant": "classic"},
+  "neoforge-1.21.1": {"loader": "moddev", "minecraftVersion": "1.21.1", "loaderVersion": "21.1.249", "java": 21, "loaderMajor": 4, "template": "neoforge", "sourceVariant": "classic"},
+  "neoforge-1.21.8": {"loader": "moddev", "minecraftVersion": "1.21.8", "loaderVersion": "21.8.54", "java": 21, "loaderMajor": 9, "template": "neoforge", "resourceTemplate": "neoforge-modern", "sourceVariant": "classic"},
+  "neoforge-1.21.11": {"loader": "moddev", "minecraftVersion": "1.21.11", "loaderVersion": "21.11.45", "java": 21, "loaderMajor": 10, "template": "neoforge", "resourceTemplate": "neoforge-modern", "sourceVariant": "identifier"}
+}

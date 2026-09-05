@@ -1,0 +1,42 @@
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+// 使用 JDK 17 编译，但发布 Java 8 字节码，供全部游戏版本共用。
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// --release 同时限制语言、字节码和可调用的 JDK API，避免误用新版标准库。
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    // JDK HTTP 实现只读取一次这些全局设置，必须在测试 JVM 启动时传入。
+    // 一秒超时仅用于加速慢请求回归测试，不改变生产端点的十秒默认值。
+    jvmArgs '-Dsun.net.httpserver.maxReqTime=1', '-Dsun.net.httpserver.maxRspTime=1',
+            '-Dsun.net.httpserver.timerMillis=1000'
+    // 编译器版本与测试运行版本独立；CI 另传 coreTestJavaVersion=8 验证旧 JVM。
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(providers.gradleProperty('coreTestJavaVersion').getOrElse('17'))
+    }
+    doFirst {
+        // 测试读取实际解析到的依赖 JAR，检查整条运行时依赖链的基础字节码版本。
+        systemProperty 'exporter.runtimeArtifacts', configurations.runtimeClasspath.asPath
+    }
+}
+
+// 依赖版本仍需满足 Java 8，不能只凭核心自身的 --release 设置判断兼容性。
+dependencies {
+    implementation 'io.micrometer:micrometer-core:1.15.1'
+    implementation 'io.micrometer:micrometer-registry-prometheus:1.15.1'
+    testImplementation 'junit:junit:4.13.2'
+}

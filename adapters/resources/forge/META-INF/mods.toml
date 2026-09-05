@@ -1,0 +1,35 @@
+# Forge 1.16.5、1.18.2、1.19.2、1.20.1 共用元数据模板，构建时按目标矩阵展开版本参数。
+# javafml 是语言加载器；顶层 loaderVersion 使用 loaderMajor 表示其最低主版本，
+# 不同于下方 Forge 依赖中使用 loaderVersion 参数得到的完整 Forge 版本，也不是 Minecraft 版本。
+modLoader = "javafml"
+loaderVersion = "[${loaderMajor},)"
+license = "MIT"
+
+# mods 声明本模组；modId 必须与 Java 入口 MODID 以及下方依赖表后缀一致。
+# modVersion 是本项目产物版本，不是加载器或游戏版本。
+[[mods]]
+modId = "forgeexporter"
+version = "${modVersion}"
+displayName = "Forge Exporter"
+# 忽略远端服务端版本检查的元数据声明；1.16.5 入口还使用旧 DISPLAYTEST 扩展点声明兼容性。
+displayTest = "IGNORE_SERVER_VERSION"
+description = '''Server-side Minecraft metrics for Prometheus.'''
+
+# 此依赖项中的 modId 指被依赖的 Forge，mandatory 表示必需；区间下界包含指定完整版本。
+# ordering 为 NONE 表示不附加加载先后约束，side 为 BOTH 表示依赖声明适用于两侧，
+# 并不表示客户端必须安装这个服务端指标模组。
+[[dependencies.forgeexporter]]
+modId = "forge"
+mandatory = true
+versionRange = "[${loaderVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+# Minecraft 依赖使用精确版本区间，不能把 Forge 的最低版本区间直接套用到游戏版本。
+# minecraftVersion 来自目标矩阵，与顶层语言加载器版本各自约束不同对象。
+[[dependencies.forgeexporter]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "BOTH"

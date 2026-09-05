@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Jetty 12 和 JDK Unix Socket API 都放在现代模块中，不能混入 Java 8 核心。
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    // 公开端点实现遵循核心的 MetricsEndpoint 接口，调用方需要这些接口类型。
+    api project(':core')
+    // 保留传递依赖中的 SLF4J API：Jetty 编译与运行时均需要它。
+    // 最终由平台项目同时重定位 Jetty 与 SLF4J，避免与游戏或其他模组争用包名。
+    implementation 'org.eclipse.jetty:jetty-unixdomain-server:12.0.23'
+    testImplementation 'junit:junit:4.13.2'
+}

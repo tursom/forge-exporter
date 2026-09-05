@@ -1,0 +1,20 @@
+plugins {
+    id 'java'
+}
+
+// 只在测试源码集中编译真正的共享 ServerMonitor，游戏调度器和传输使用测试替身。
+// 因此可以回归生命周期逻辑而不下载游戏；真实加载器类型仍由各平台编译与冒烟测试验证。
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+sourceSets.test.java.srcDir(rootProject.file('adapters/common/java'))
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+// 这些依赖仅用于测试，不会进入任何可安装模组 JAR。
+dependencies {
+    testImplementation project(':core')
+    testImplementation 'org.apache.logging.log4j:log4j-api:2.20.0'
+    testRuntimeOnly 'org.apache.logging.log4j:log4j-core:2.20.0'
+    testImplementation 'junit:junit:4.13.2'
+}
