@@ -7,9 +7,10 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * NeoForge 1.21.11 的世界标识辅助实现，由 identifier 源码变体提供。
- * 此版资源键通过 identifier 而非旧版 location 取得标识；ServerLevel、LevelResource
- * 和基于 Path 的维度目录 API 仍沿用 classic 变体的形式。
+ * NeoForge 1.21.11 及 26.1～26.2 的世界标识辅助实现，由 identifier 源码变体提供。
+ * 官方 1.21.9/1.21.10 映射仍为 location；改名分界是 1.21.11，不能提前选用本变体。
+ * 资源键通过 identifier 而非旧版 location 取得标识；ServerLevel、LevelResource
+ * 和基于 Path 的维度目录 API 仍沿用 classic 变体的形式，26 系列也无需自行拼接目录。
  * 采样器在服务器线程调用本类，将字符串与目录写入快照，不让核心层依赖版本化游戏 API。
  */
 final class WorldIdentity {

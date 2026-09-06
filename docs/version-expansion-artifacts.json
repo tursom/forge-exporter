@@ -1,0 +1,538 @@
+{
+  "modVersion": "2.4.0",
+  "auditedAt": "2026-09-05T15:42:01.555Z",
+  "total": 33,
+  "built": 33,
+  "runtimeVerified": 31,
+  "runtimeLimited": 2,
+  "rows": [
+    {
+      "target": "forge-1.16.5",
+      "loader": "36.2.42",
+      "channel": "stable",
+      "java": 8,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "f2e2742b25219a22059ea7856042728fed11a159aeb5d9d3bff71f0fa4b35edc",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.16.5/runs/2026-09-05T14-01-05.011Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.17.1",
+      "loader": "37.1.1",
+      "channel": "stable",
+      "java": 16,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "702fcf0a1e965f5c0794288cbb4001fbbb7fd04c74a3c17bf2c4f6d6ae8c8aab",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.17.1/runs/2026-09-05T14-01-05.017Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.18",
+      "loader": "38.0.17",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "1e5b44a9533720fae2da04f426a83a5551aeccfbebcdafa3fede22a96bef656e",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.18/runs/2026-09-05T14-03-44.835Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.18.1",
+      "loader": "39.1.2",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "43d4e014e491b03e3242d2c1fafc118949cca533deade0e3f825938dec3626ee",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.18.1/runs/2026-09-05T14-03-44.885Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.18.2",
+      "loader": "40.3.12",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "3abc07b5d662ad90dec031962ffd83cfe86e04f31255d441c8122c93cee46213",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.18.2/runs/2026-09-05T14-07-10.738Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.19",
+      "loader": "41.1.0",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "100f112d7fed4dc09502eb4779acbdf320a84df14920210775935585eb03ff7a",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.19/runs/2026-09-05T14-07-10.746Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.19.1",
+      "loader": "42.0.9",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "29069085b85a7d92f41ef069737c7d6ac1fdd3ca68dd4c6af6c1621fc72f6fa7",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.19.1/runs/2026-09-05T14-10-15.461Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.19.2",
+      "loader": "43.5.2",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "cda875a8ed6bebc85f48ced6e9d5f7763e171dca98e30ec219198d68f9a7d0b3",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.19.2/runs/2026-09-05T14-10-15.468Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.19.3",
+      "loader": "44.1.23",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "38845a4adb59cd2b402c836241bbbbb7d277ed22a85e95cb52f60207943d2ee0",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/forge-1.19.3/runs/2026-09-05T14-13-10.766Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.19.4",
+      "loader": "45.4.5",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "4f27a3bd1bcb4ddb578a3101a67cfc1ee389518242c61656804bf95e432ee435",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.19.4/runs/2026-09-05T14-13-10.769Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.20",
+      "loader": "46.0.14",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "e8e233b7a3505333cc97e19ba508ec684e8ca2e22391c4223520ec2668017585",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.20/runs/2026-09-05T14-16-35.433Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "forge-1.20.1",
+      "loader": "47.4.23",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "1c720a7e40f2095ecff9a72be803b8b59576bf40cd16002f3d387bd9e0e15a45",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/forge-1.20.1/runs/2026-09-05T14-16-35.439Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.20.2",
+      "loader": "20.2.93",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "4cfdc683e4d703293cd59298a4589bd87ff61d5f703f3ba56e5e2c1da53b33f4",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.20.2/runs/2026-09-05T14-02-41.561Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.20.3",
+      "loader": "20.3.8-beta",
+      "channel": "beta",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "a7530efcb978c2b95dd8c6adf26d2d5419edb88d0b0d149046194852d80315b2",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.20.3/runs/2026-09-05T14-02-41.578Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.20.4",
+      "loader": "20.4.251",
+      "channel": "stable",
+      "java": 17,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "19db494c76961086fe121fe9826e438b98d41e1ce69ad05fbb1ae899bb84536f",
+      "gc": {
+        "before": 0,
+        "after": 3
+      },
+      "result": "build/smoke/neoforge-1.20.4/runs/2026-09-05T14-10-19.197Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.20.5",
+      "loader": "20.5.21-beta",
+      "channel": "beta",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "f04677104a65ec3aae6afc2aaae466e7a0209c6aa47a09990b61f6c6d91f4aee",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.20.5/runs/2026-09-05T14-10-19.201Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.20.6",
+      "loader": "20.6.141",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "eec8203801bafcb6f1dbdbaaa87e7f10a9e07d53ea60b62a533470d9b71cf1df",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/neoforge-1.20.6/runs/2026-09-05T14-13-20.916Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21",
+      "loader": "21.0.167",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "upstream-shutdown-limited",
+      "absoluteWorldPath": false,
+      "sha256": "48d35fcf68c8a4a4537b2b849b561d7b32c9b6ed8f9377cac6befa31a58e7df1",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/neoforge-1.21/runs/2026-09-05T14-13-20.921Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.1",
+      "loader": "21.1.249",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "041312fe045c57ff11a0b6b33a89941176ccf5767fd1c7db23b20994b5947bf4",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.1/runs/2026-09-05T14-18-27.331Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.2",
+      "loader": "21.2.1-beta",
+      "channel": "beta",
+      "java": 21,
+      "build": "verified",
+      "runtime": "upstream-shutdown-limited",
+      "absoluteWorldPath": false,
+      "sha256": "592f9eab75d29781f12a823c8c2eed4cbc9077da6952f600fe22fb7f48383afb",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.2/runs/2026-09-05T14-18-27.337Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.3",
+      "loader": "21.3.97",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "ec57318c9518d050ea3e322a47a9d1f1400a3724cda2f84dd81babfdd269bdde",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/neoforge-1.21.3/runs/2026-09-05T14-13-44.086Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.4",
+      "loader": "21.4.157",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "c5582f5c96c351572749b14ebb2598e80ef24277f10a99ce584335b5ffef8688",
+      "gc": {
+        "before": 0,
+        "after": 1
+      },
+      "result": "build/smoke/neoforge-1.21.4/runs/2026-09-05T14-13-44.086Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.5",
+      "loader": "21.5.98",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": true,
+      "sha256": "6725a51fb057d701a9ba3e32746620584b9980bb182936614a75906d4340f855",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.5/runs/2026-09-05T15-20-32.757Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.6",
+      "loader": "21.6.20-beta",
+      "channel": "beta",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": true,
+      "sha256": "7fc44ab66c34d8add98e705266988a147d480931a7ab9e00f4dbfbf330c2c05a",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.6/runs/2026-09-05T15-20-32.766Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.7",
+      "loader": "21.7.25-beta",
+      "channel": "beta",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": true,
+      "sha256": "b2cd1e5a3e4fcc99b563b4db26d9e12d954c04def0d464165517e03d671bbc15",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.7/runs/2026-09-05T15-24-28.410Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.8",
+      "loader": "21.8.54",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "ec0c64049eb4fedc30ee831577f530fe413f9187c3d5d8ff10553681d5205aac",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.8/runs/2026-09-05T14-54-13.508Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.9",
+      "loader": "21.9.16-beta",
+      "channel": "beta",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "a16b2185648c86de0c1b0ec37cba61eac0eb1c05e66450e71c8a68794464076b",
+      "gc": {
+        "before": 1,
+        "after": 3
+      },
+      "result": "build/smoke/neoforge-1.21.9/runs/2026-09-05T14-56-58.887Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.10",
+      "loader": "21.10.64",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "30ffbf6d6688691b9fa1d8b204f9d81e71cbebc8ef73ab0e8c99b0808bb3943b",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.10/runs/2026-09-05T14-56-58.898Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-1.21.11",
+      "loader": "21.11.45",
+      "channel": "stable",
+      "java": 21,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "e9c60726050793743b3c743ece52849a7a9aa8c840d6b4a869bb7766b9fa3694",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-1.21.11/runs/2026-09-05T14-59-52.435Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-26.1",
+      "loader": "26.1.0.19-beta",
+      "channel": "beta",
+      "java": 25,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "ba95a3563850ee9fc41bad081f8ddba026dd09e5fd79b064d6c1e85d13a8e307",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-26.1/runs/2026-09-05T14-59-52.447Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-26.1.1",
+      "loader": "26.1.1.15-beta",
+      "channel": "beta",
+      "java": 25,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "3343a96df7845071c2548930448cfc76601a7f4021868c48a5ce1509f008a61b",
+      "gc": {
+        "before": 0,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-26.1.1/runs/2026-09-05T15-02-31.707Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-26.1.2",
+      "loader": "26.1.2.103",
+      "channel": "stable",
+      "java": 25,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "bf45e3af0c8d4386ebf05af8e6ef2b975400b373858dd6e59e933179a5d6f29a",
+      "gc": {
+        "before": 2,
+        "after": 3
+      },
+      "result": "build/smoke/neoforge-26.1.2/runs/2026-09-05T15-02-31.713Z/result.json",
+      "portsClosedAtAudit": true
+    },
+    {
+      "target": "neoforge-26.2",
+      "loader": "26.2.0.76",
+      "channel": "stable",
+      "java": 25,
+      "build": "verified",
+      "runtime": "verified",
+      "absoluteWorldPath": false,
+      "sha256": "25006a1dd30a3738bf20c1ef259eaa190e5f2e7b7a775c735de8129ebfdbf0ac",
+      "gc": {
+        "before": 1,
+        "after": 2
+      },
+      "result": "build/smoke/neoforge-26.2/runs/2026-09-05T15-04-55.265Z/result.json",
+      "portsClosedAtAudit": true
+    }
+  ]
+}

@@ -13,16 +13,27 @@ include ':core'
 // 一次 Gradle 调用只配置一个游戏版本，避免多个加载器插件和游戏依赖互相污染。
 // target=core 是不包含 Minecraft 的测试入口，仍运行现代传输和共享适配层测试。
 def selectedTarget = providers.gradleProperty('target').getOrElse('forge-1.20.1')
+def matrix = new groovy.json.JsonSlurper().parse(file('gradle/targets.json'))
+if (selectedTarget != 'core' && !matrix.containsKey(selectedTarget)) {
+    throw new GradleException("未知构建目标 '${selectedTarget}'。请选择 core 或：${matrix.keySet().join(', ')}")
+}
+// 必须在加载任何项目构建脚本之前检查运行器，避免 Gradle 9 先解析不兼容的 ForgeGradle。
+// 旧矩阵未填写 gradleMajor 时仍按 Gradle 8 处理；core 永远保留原 wrapper 入口。
+def requiredGradleMajor = selectedTarget == 'core' ? 8 : (matrix[selectedTarget].gradleMajor ?: 8) as int
+def runningGradleMajor = gradle.gradleVersion.tokenize('.')[0] as int
+if (!(requiredGradleMajor in [8, 9]) || runningGradleMajor != requiredGradleMajor) {
+    throw new GradleException("目标 '${selectedTarget}' 需要 Gradle ${requiredGradleMajor}，当前为 ${gradle.gradleVersion}。" +
+        "请使用 JDK 21 运行：node tools/build.mjs -Ptarget=${selectedTarget} build；旧目标也可使用 bash gradlew。")
+}
+if (requiredGradleMajor == 9 && JavaVersion.current() != JavaVersion.VERSION_21) {
+    throw new GradleException('Gradle 9 构建进程请使用 JDK 21：设置 JAVA_HOME_21_X64 后运行 node tools/build.mjs。' +
+        'Java 25 仅作为工具链，请另设 JAVA_HOME_25_X64 指向完整 JDK。')
+}
 if (selectedTarget == 'core') {
     include ':transport-jetty', ':adapter-tests'
 } else {
-    // 先校验矩阵键再创建项目目录，拼错目标不能静默退回默认版本。
-    def matrix = new groovy.json.JsonSlurper().parse(file('gradle/targets.json'))
-    if (!matrix.containsKey(selectedTarget)) {
-        throw new GradleException("Unknown target '${selectedTarget}'. Choose core or one of: ${matrix.keySet().join(', ')}")
-    }
     include ':platform'
-    // Java 8 目标不能引入 Jetty 12，必须连子项目及其依赖一起排除。
+    // Java 8/16 目标不能引入 Jetty 12，必须连子项目及其依赖一起排除。
     if (matrix[selectedTarget].java >= 17) {
         include ':transport-jetty'
     }

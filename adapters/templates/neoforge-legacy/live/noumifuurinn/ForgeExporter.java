@@ -12,9 +12,12 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
 /**
- * NeoForge 1.20.4 的过渡版入口：包名已迁移到 net.neoforged，但仍使用 ModLoadingContext
+ * NeoForge 1.20.2～1.20.4 的过渡版入口：包名已迁移到 net.neoforged，但仍使用 ModLoadingContext
  * 注册配置，并以 TickEvent.ServerTickEvent 的阶段区分 tick 开始和结束。
- * 与 1.21 系列注入 ModContainer、拆分 Pre/Post 事件的入口分开，避免混用不兼容 API。
+ * 已核对 20.2.93、20.3.8-beta、20.4.251：均提供 ModConfigSpec，FML 1/2 均支持 IEventBus 注入。
+ * 旧容器没有 registerConfig，不能因其支持容器注入就改用后续版本的容器配置 API。
+ * 从 1.20.5 起改用 neoforge 入口的 ModContainer.registerConfig 和 Pre/Post 事件。
+ * FML 1 的 mandatory 元数据另选 neoforge-early，避免与 FML 2 的 type 依赖声明混用。
  * 配置回调与游戏事件分属模组总线和 NeoForge 全局总线，监控器负责重载的服务器线程调度。
  */
 @Mod(ForgeExporter.MODID)
@@ -43,7 +46,7 @@ public final class ForgeExporter {
         monitor.stop();
     }
 
-    /** 1.20.4 仍以 START/END 阶段配对计时；这里不能使用后续版本的 ServerTickEvent.Pre/Post。 */
+    /** 1.20.2～1.20.4 以 START/END 阶段配对计时；这里不能使用后续版本的 Pre/Post 事件。 */
     private void onTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             monitor.beforeTick();

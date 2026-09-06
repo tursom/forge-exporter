@@ -9,7 +9,7 @@ buildscript {
     def matrix = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/targets.json'))
     def selected = matrix[targetName]
     if (selected == null) {
-        throw new GradleException("Unknown target '${targetName}'. Choose core or one of: ${matrix.keySet().join(', ')}")
+        throw new GradleException("未知构建目标 '${targetName}'。请选择 core 或：${matrix.keySet().join(', ')}")
     }
     repositories {
         mavenCentral()
@@ -18,7 +18,9 @@ buildscript {
         maven { url = 'https://maven.neoforged.net/releases' }
     }
     dependencies {
-        classpath 'com.gradleup.shadow:shadow-gradle-plugin:8.3.6'
+        // Shadow 8 保留旧加载器兼容性；9.2.2 支持 Gradle 9，内置 ASM 9.8 可重定位 Java 25 字节码。
+        // 分支只影响打包插件，不改变下方 embedded 白名单与重定位检查。
+        classpath "com.gradleup.shadow:shadow-gradle-plugin:${(selected.gradleMajor ?: 8) == 9 ? '9.2.2' : '8.3.6'}"
         switch (selected.loader) {
             case 'forge':
                 classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
@@ -37,6 +39,10 @@ buildscript {
 // 每个目标使用独立输出目录；projectDir 的额外隔离由 settings.gradle 完成。
 def targetName = providers.gradleProperty('target').getOrElse('forge-1.20.1')
 def selected = new JsonSlurper().parse(rootProject.file('gradle/targets.json'))[targetName]
+// 正式游戏版本也可能只有 Beta 加载器；构建成功不能把上游的测试版状态改称稳定版。
+if (selected.loaderChannel == 'beta') {
+    logger.warn("目标 ${targetName} 使用 Beta 加载器 ${selected.loaderVersion}；生产部署优先选择稳定版目标。")
+}
 layout.buildDirectory = rootProject.layout.projectDirectory.dir("build/${targetName}")
 apply plugin: 'java'
 apply plugin: 'com.gradleup.shadow'
@@ -115,16 +121,26 @@ def templateParameters = [
     playerAccessor: selected.minecraftVersion in ['1.16.5', '1.18.2'] ? 'getPlayer' : 'getEntity',
     entityImport: selected.legacyLifecycle ? 'net.minecraft.entity.Entity' : 'net.minecraft.world.entity.Entity'
 ]
+// 仅开放确有版本差异的覆盖项；未填写时完全保留旧矩阵的默认值。
+// lifecycle 的事件包/事件名独立于 legacyLifecycle，不能因 Forge 1.17 的事件差异
+// 顺带把已经迁移到 Mojang 名称的 ServerLevel/ServerPlayer 错换成旧类。
+['playerAccessor', 'specImport', 'specType', 'lifecyclePackage', 'startedEvent', 'stoppingEvent'].each { key ->
+    if (selected.containsKey(key)) {
+        templateParameters[key] = selected[key]
+    }
+}
 // 生命周期模板和资源模板可以分开选择，例如旧 Forge 入口仍使用 Forge 的资源目录。
 // Sync 会清除目标生成目录中的过时文件，避免模板切换后残留另一个版本的类。
 def entrypointTemplate = selected.entrypointTemplate ?: selected.template
+// 采样 API 改变时只切换采样模板，sourceVariant 仍只表示路径/标识符适配源码。
+def samplingTemplate = selected.samplingTemplate ?: 'sampling'
 def generatedAdapters = tasks.register('generateAdapters', Sync) {
     inputs.properties(templateParameters)
     from(rootProject.file("adapters/templates/${entrypointTemplate}")) {
         include '**/*.java'
         expand(templateParameters)
     }
-    from(rootProject.file('adapters/templates/sampling')) {
+    from(rootProject.file("adapters/templates/${samplingTemplate}")) {
         include '**/*.java'
         expand(templateParameters)
     }
@@ -135,10 +151,10 @@ def generatedAdapters = tasks.register('generateAdapters', Sync) {
     into layout.buildDirectory.dir('generated/sources/adapters')
     doFirst {
         ["adapters/templates/${entrypointTemplate}/live/noumifuurinn/ForgeExporter.java",
-         'adapters/templates/sampling/live/noumifuurinn/MinecraftSnapshots.java',
+         "adapters/templates/${samplingTemplate}/live/noumifuurinn/MinecraftSnapshots.java",
          'adapters/templates/config/live/noumifuurinn/Config.java'].each { path ->
             if (!rootProject.file(path).isFile()) {
-                throw new GradleException("Missing adapter template: ${path}")
+                throw new GradleException("缺少适配层模板：${path}")
             }
         }
     }
@@ -161,7 +177,11 @@ def resourceParameters = [
     modVersion: project.version.toString(),
     loaderMajor: selected.loaderMajor.toString(),
     dataPackFormat: selected.dataPackFormat ?: 0,
-    resourcePackFormat: selected.resourcePackFormat ?: 0
+    resourcePackFormat: selected.resourcePackFormat ?: 0,
+    // 1.19.4 起 ForgeHooks 改用 Minecraft PackType 的枚举名，旧字段会被忽略。
+    // 1.19.3 仍通过 bridge 的 RESOURCE/DATA 枚举生成旧键，不能只按方法存在与否判断。
+    resourcePackFormatKey: selected.packFormatKeyStyle == 'enum' ? 'forge:client_resources_pack_format' : 'forge:resource_pack_format',
+    dataPackFormatKey: selected.packFormatKeyStyle == 'enum' ? 'forge:server_data_pack_format' : 'forge:data_pack_format'
 ]
 tasks.named('processResources') {
     inputs.properties(resourceParameters)
@@ -246,6 +266,13 @@ def verifyArchive = tasks.register('verifyArchive') {
                 required.add('live/noumifuurinn/exporter/JettyMetricsEndpoint.class')
                 required.add("${relocationPath}/org/eclipse/jetty/server/Server.class".toString())
                 required.add("${relocationPath}/org/slf4j/LoggerFactory.class".toString())
+            } else {
+                // Java 16 和 Java 8 都必须走 JDK HTTP，不能只因编译通过就容许误装 Jetty。
+                required.add('live/noumifuurinn/exporter/HttpMetricsEndpoint.class')
+                if (names.contains('live/noumifuurinn/exporter/JettyMetricsEndpoint.class') ||
+                    names.any { it.startsWith("${relocationPath}/org/eclipse/jetty/") }) {
+                    throw new GradleException("Java ${selected.java} 目标不可包含 Jetty，必须使用 JDK HTTP 传输。")
+                }
             }
             def missing = required.findAll { !names.contains(it) }
             if (!missing.empty) {
@@ -253,8 +280,9 @@ def verifyArchive = tasks.register('verifyArchive') {
             }
             if (isForge) {
                 def pack = new JsonSlurper().parseText(zip.getInputStream(zip.getEntry('pack.mcmeta')).getText('UTF-8')).pack
-                if (pack['forge:data_pack_format'] != selected.dataPackFormat ||
-                    pack['forge:resource_pack_format'] != selected.resourcePackFormat) {
+                // 检查加载器真正读取的键名，而非仅校验一组可能已被忽略的旧字段数值。
+                if (pack[resourceParameters.dataPackFormatKey] != selected.dataPackFormat ||
+                    pack[resourceParameters.resourcePackFormatKey] != selected.resourcePackFormat) {
                     throw new GradleException('Forge resource/data pack format does not match the target')
                 }
             }
@@ -274,7 +302,7 @@ def verifyArchive = tasks.register('verifyArchive') {
             if (!leaked.empty) {
                 throw new GradleException("Unrelocated libraries or bundled loader/Minecraft classes: ${leaked.take(10)}")
             }
-            // Java 8/17/21 的 class major 分别为 52/61/65，即 Java 主版本加 44。
+            // Java 8/16/17/21/25 的 class major 分别为 52/60/61/65/69，即 Java 主版本加 44。
             // 检查所有基础类，而不只看自有源码；多版本 JAR 的可选目录不属于基础字节码。
             names.findAll { it.endsWith('.class') && !it.startsWith('META-INF/versions/') }.each { name ->
                 zip.getInputStream(zip.getEntry(name)).withCloseable { stream ->

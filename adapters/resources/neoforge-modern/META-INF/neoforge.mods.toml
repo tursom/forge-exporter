@@ -1,4 +1,5 @@
-# NeoForge 1.21.8 和 1.21.11 使用的新式元数据模板，资源名仍为 META-INF/neoforge.mods.toml。
+# NeoForge 1.21.6 起（FML 9～11）的新式元数据模板，资源名仍为 META-INF/neoforge.mods.toml。
+# 已覆盖所列 1.21.6～1.21.11、26.1/26.1.1/26.1.2/26.2 pin；beta 后缀由参数完整保留。
 # 本模板不声明旧式顶层 modLoader/loaderVersion；不要因复用其他模板而补回这些字段。
 # 依赖中的 loaderVersion 参数是完整 NeoForge 版本，Minecraft 兼容性另由 minecraftVersion 指定。
 license = "MIT"

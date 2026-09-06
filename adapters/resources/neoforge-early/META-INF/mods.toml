@@ -1,0 +1,32 @@
+# NeoForge 20.2.93 与 20.3.8-beta 使用 FML 1，资源位置仍为 META-INF/mods.toml。
+# 这两个实际 pin 已提供 ModConfigSpec 和构造器总线注入，入口复用 neoforge-legacy。
+# FML 1 的 ModInfo 强制读取 mandatory 布尔值，不能复用 FML 2 的 type = required 声明。
+modLoader = "javafml"
+# 这里只约束语言加载器主版本；完整 NeoForge pin（包括 beta 后缀）用于下方依赖区间。
+loaderVersion = "[${loaderMajor},)"
+license = "MIT"
+
+# 固定模组 ID 与入口、配置文件名保持一致，不因加载器版本适配更改指标或配置名称。
+[[mods]]
+modId = "forgeexporter"
+version = "${modVersion}"
+displayName = "Forge Exporter"
+# 服务端指标模组不要求远端客户端安装；沿用旧 FML 的显示兼容性声明。
+displayTest = "IGNORE_SERVER_VERSION"
+description = '''Server-side Minecraft metrics for Prometheus.'''
+
+# mandatory 是本世代解析器的必填项；NONE 不强制顺序，BOTH 只描述依赖检查的适用侧。
+[[dependencies.forgeexporter]]
+modId = "neoforge"
+mandatory = true
+versionRange = "[${loaderVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+# 精确约束构建所用的官方 Minecraft release；不要把 beta 加载器误写成 beta 游戏版本。
+[[dependencies.forgeexporter]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "BOTH"

@@ -12,9 +12,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
- * NeoForge 1.21.1、1.21.8、1.21.11 共用入口，使用注入的 ModContainer 注册配置。
+ * NeoForge 1.20.5 起的共用入口，使用注入的 ModContainer 注册配置。
+ * 所列 20.5/20.6、21.0～21.11 及 26.1～26.2 pin 均保留此处使用的事件和构造注入接口。
  * 此系列将服务端 tick 拆为 ServerTickEvent.Pre/Post，不再检查旧版 TickEvent 的 phase。
- * 入口仅适配加载器事件；1.21.11 的维度 identifier API 差异留在 WorldIdentity 源码变体中。
+ * FML 11 仍以 IEventBus.addListener 注册监听，ModConfigEvent.Reloading 仍走模组总线。
+ * 入口仅适配加载器事件；从 1.21.11 起的维度 identifier API 差异留在 WorldIdentity 源码变体中。
  * 配置事件走模组总线，游戏事件走 NeoForge 全局总线；重载由监控器切回服务器线程执行。
  */
 @Mod(ForgeExporter.MODID)

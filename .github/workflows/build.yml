@@ -23,7 +23,7 @@ jobs:
         run: echo "targets=$(jq -c 'keys' gradle/targets.json)" >> "$GITHUB_OUTPUT"
 
   # 不加载游戏插件即可运行核心、HTTP 传输和共享适配层测试。
-  # 同时安装三套 JDK：最后列出的 21 运行 Gradle，工具链按目标选择编译/测试 JVM。
+  # 最后列出的 21 运行 Gradle，工具链按目标选择编译/测试 JVM。
   core:
     runs-on: ubuntu-latest
     steps:
@@ -35,6 +35,11 @@ jobs:
             8
             17
             21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 测试统一构建入口
+        run: node --test tools/*.test.mjs
       - uses: gradle/actions/setup-gradle@v4
       - name: 测试核心、传输和共享适配层
         run: bash gradlew -Ptarget=core build --stacktrace
@@ -60,16 +65,34 @@ jobs:
         target: ${{ fromJSON(needs.matrix.outputs.targets) }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # 以 target 查矩阵，不根据版本字符串猜 JDK 或 runner；补齐共享模块的 8/17 和运行器 21。
+      # 去重后把 21 放最后，保证 setup-java 导出的 JAVA_HOME 永远不是游戏 JDK 16/25。
+      - id: java
+        name: 读取目标工具链
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          {
+            echo 'versions<<JDKS'
+            jq -r --arg target "$TARGET" '([8, 17, .[$target].java] | unique | map(select(. != 21))) + [21] | .[]' gradle/targets.json
+            echo 'JDKS'
+          } >> "$GITHUB_OUTPUT"
+          echo "runtime=$(jq -r --arg target "$TARGET" '.[$target].java' gradle/targets.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            8
-            17
-            21
+          java-package: jdk
+          java-version: ${{ steps.java.outputs.versions }}
       - uses: gradle/actions/setup-gradle@v4
+      # 核心仍编译为 Java 8，但在各目标实际使用的 JVM 上运行测试，覆盖新增的 16/25。
       - name: 构建并检查包含依赖的可安装 JAR
-        run: bash gradlew -Ptarget=${{ matrix.target }} build --stacktrace
+        env:
+          TARGET: ${{ matrix.target }}
+          TEST_JAVA: ${{ steps.java.outputs.runtime }}
+        run: node tools/build.mjs "-Ptarget=$TARGET" "-PcoreTestJavaVersion=$TEST_JAVA" build --stacktrace
       # 只上传 libs 下带目标名称的安装包，绝不把 devlibs 中的薄 JAR 当作发布产物。
       - uses: actions/upload-artifact@v4
         with:

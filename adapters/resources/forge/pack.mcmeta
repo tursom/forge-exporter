@@ -2,7 +2,7 @@
   "pack": {
     "description": "Forge Exporter resources",
     "pack_format": ${dataPackFormat},
-    "forge:resource_pack_format": ${resourcePackFormat},
-    "forge:data_pack_format": ${dataPackFormat}
+    "${resourcePackFormatKey}": ${resourcePackFormat},
+    "${dataPackFormatKey}": ${dataPackFormat}
   }
 }

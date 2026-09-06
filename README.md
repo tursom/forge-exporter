@@ -6,39 +6,53 @@
 
 每个目标都会生成独立的 JAR。请勿安装为其他 Minecraft 版本或加载器构建的 JAR。加载器的精确固定版本记录在 `gradle/targets.json` 中；模组元数据中的版本范围有意限制为所选 Minecraft 发行版，而非未经测试的一系列发行版。
 
-| 目标 | 服务端 Java | 加载器 |
+`2.4.0` 的目标矩阵覆盖 33 个 Minecraft 正式版本：12 个 Forge 目标和 21 个 NeoForge 目标。其中 25 个使用稳定版加载器，8 个只能使用上游提供的 Beta 版 NeoForge。
+
+| 加载器状态 | Minecraft 版本 | 服务端 Java |
 | --- | --- | --- |
-| `forge-1.16.5` | 8 | Forge |
-| `forge-1.18.2` | 17 | Forge |
-| `forge-1.19.2` | 17 | Forge |
-| `forge-1.20.1` | 17 | Forge |
-| `neoforge-1.20.4` | 17 | NeoForge |
-| `neoforge-1.21.1` | 21 | NeoForge |
-| `neoforge-1.21.8` | 21 | NeoForge |
-| `neoforge-1.21.11` | 21 | NeoForge |
+| Forge 稳定版 | 1.16.5 | 8 |
+| Forge 稳定版 | 1.17.1 | 16 |
+| Forge 稳定版 | 1.18、1.18.1、1.18.2、1.19、1.19.1、1.19.2、1.19.3、1.19.4、1.20、1.20.1 | 17 |
+| NeoForge 稳定版 | 1.20.2、1.20.4 | 17 |
+| NeoForge Beta | 1.20.3 | 17 |
+| NeoForge 稳定版 | 1.20.6、1.21、1.21.1、1.21.3、1.21.4、1.21.5、1.21.8、1.21.10、1.21.11 | 21 |
+| NeoForge Beta | 1.20.5、1.21.2、1.21.6、1.21.7、1.21.9 | 21 |
+| NeoForge 稳定版 | 26.1.2、26.2 | 25 |
+| NeoForge Beta | 26.1、26.1.1 | 25 |
 
-这些是初始构建目标，并不表示兼容所有中间发行版。Minecraft 26.x 暂缓支持：它需要 Java 25 和独立的 Gradle 9 运行环境，而旧版 Forge 构建使用 Gradle 8。
-实际执行过的验证见 `docs/validation.md`。
+Beta 指加载器状态，不是 Minecraft 快照。即使构建和冒烟通过，也不代表这些上游 Beta 加载器具有稳定版保证；生产部署优先选择稳定版行。矩阵不包含游戏快照、预发布版或没有对应 Forge 发行物的 Minecraft 1.17。
 
-使用 JDK 21 运行 Gradle，并为所选工具链安装 JDK 8、17 和 21。Gradle 可以发现本地安装；对于非标准路径，请在用户级 `~/.gradle/gradle.properties` 中设置 `org.gradle.java.installations.paths`。
+逐目标的构建和运行验证记录见 [版本扩展验证](docs/version-expansion-validation.md)。**33 个目标均已构建通过，31 个通过完整装服验收；NeoForge 1.21 和 1.21.2 因上游配置监听线程问题，重载配置后正常停机受限，未计入完整通过。** `docs/validation.md` 与 `docs/runtime-smoke.md` 保留首批 `2.3.0` 的历史验证，不将旧哈希作为新产物的证明。
+
+**NeoForge 1.21.5、1.21.6、1.21.7 的通过结果使用绝对世界路径启动参数。** 这些固定加载器使用的 NightConfig 3.8.2 存在相对路径原子写入错误。从服务端目录启动官方脚本时使用 `bash run.sh nogui --universe "$PWD/."`，末尾 `/.` 不要规范化掉。此写法仍使用同一世界；测试工具已自动应用。详细对照和限制见验证文档。
+
+使用 JDK 21 运行构建进程，并按所选目标安装 Java 8、16、17、21 或 25 的完整 JDK。共享核心始终由 JDK 17 编译为 Java 8 字节码；游戏目标使用各自工具链。Gradle 可发现本地安装，也可通过 `JAVA_HOME_8_X64`、`JAVA_HOME_16_X64`、`JAVA_HOME_17_X64`、`JAVA_HOME_21_X64`、`JAVA_HOME_25_X64` 显式指定。非标准路径还可写入用户级 `~/.gradle/gradle.properties` 的 `org.gradle.java.installations.paths`。
 
 ```sh
-# 默认目标：Forge 1.20.1
-bash gradlew build
+# 统一入口需要 Node.js 18+，默认目标仍为 Forge 1.20.1
+node tools/build.mjs build
 
-# 选择其他目标
-bash gradlew -Ptarget=neoforge-1.21.1 build
+# 按矩阵自动选择固定的 Gradle 8 或 Gradle 9
+node tools/build.mjs -Ptarget=forge-1.17.1 build
+node tools/build.mjs -Ptarget=neoforge-26.2 build
+
+# 旧目标仍可直接使用原 Gradle 8 wrapper
 bash gradlew -Ptarget=forge-1.16.5 build
 
 # 无需下载 Minecraft / 加载器工具链即可测试监控功能
 bash gradlew -Ptarget=core build
 bash gradlew -Ptarget=core -PcoreTestJavaVersion=8 :core:test
+node --test tools/*.test.mjs
 ```
 
-将 `build/<target>/libs/` 中的 JAR 安装到服务端的 `mods/` 目录。
+26.x 使用独立 Gradle 9 wrapper，避免让只支持 Gradle 8 的 ForgeGradle 与 Java 25 构建共用一个不兼容运行器。两套运行器仍共享源码、构建矩阵和产物检查；选错运行器会在解析游戏插件之前报错并提示正确入口。
+
+游戏目标的共享模块输出位于 `build/<target>/shared/`，因此不同目标可以并行构建而不争用核心编译文件或测试报告。独立 `core` 测试入口仍使用 `core/build/`、`transport-jetty/build/` 等原路径。同一目标不要重复并行构建。
+
+将 `build/<target>/libs/forgeexporter-2.4.0-<target>.jar` 安装到服务端的 `mods/` 目录。
 `devlibs/` 中的 JAR 和 `core/build/libs/` 中的 JAR 都不是可独立使用的模组。构建会验证可安装 JAR 包含经过包名重定位的监控依赖以及正确的加载器元数据。Forge 产物在依赖打包后执行重混淆。
 
-CI 读取同一目标矩阵，并独立构建每个目标。新增版本需要固定加载器版本、兼容的适配器以及成功的构建；只有同时验证服务端启动和指标抓取后，才能宣称该版本经过运行时测试。
+CI 读取同一目标矩阵，并独立构建每个目标，同时在目标 Java 版本上运行共享核心测试。新增版本需要固定加载器版本、兼容的适配器以及成功的构建；只有同时验证服务端启动和指标抓取后，才能宣称该版本经过运行时测试。
 
 ## 配置
 
@@ -76,9 +90,9 @@ worldSize = true
 
 历史默认绑定地址是 `0.0.0.0`，而不是上面示例中的回环地址。此端点没有身份验证；请通过绑定地址、防火墙或反向代理限制访问。唯一的端点是 `/metrics`。
 
-Java 17/21 目标保留 Jetty TCP、gzip 和 Unix 域套接字支持。在 Java 8（Forge 1.16.5）上，请将 `unixSocketPath` 留空并使用 TCP；在该版本上配置 Unix 套接字会产生明确的启动错误。在 Windows 上，现代传输实现会回退到 TCP，因为该传输实现不支持 Windows 上的 Unix 套接字。
+Java 17/21/25 目标保留 Jetty TCP、gzip 和 Unix 域套接字支持。在 Java 8（Forge 1.16.5）和 Java 16（Forge 1.17.1）上，请将 `unixSocketPath` 留空并使用 TCP；在这两个目标上配置 Unix 套接字会产生明确的启动错误。在 Windows 上，现代传输实现会回退到 TCP，因为该传输实现不支持 Windows 上的 Unix 套接字。
 
-Java 8 TCP 传输实现为 JDK 的 `sun.net.httpserver.maxReqTime` 和 `sun.net.httpserver.maxRspTime` 提供十秒默认值，不覆盖运维人员的设置。这些属性属于特定实现，作用于整个 JVM，并在 JDK HTTP 服务器初始化时只读取一次。它们可能影响使用该服务器的其他模组；如果其他模组已先行初始化该服务器，exporter 再设置这些属性就太晚了。若要确保初始化时属性已存在，请添加：
+Java 8/16 的 JDK TCP 传输实现为 JDK 的 `sun.net.httpserver.maxReqTime` 和 `sun.net.httpserver.maxRspTime` 提供十秒默认值，不覆盖运维人员的设置。这些属性属于特定实现，作用于整个 JVM，并在 JDK HTTP 服务器初始化时只读取一次。它们可能影响使用该服务器的其他模组；如果其他模组已先行初始化该服务器，exporter 再设置这些属性就太晚了。若要确保初始化时属性已存在，请添加：
 
 ```text
 -Dsun.net.httpserver.maxReqTime=10 -Dsun.net.httpserver.maxRspTime=10
@@ -116,7 +130,7 @@ node tools/smoke-server.mjs --target forge-1.20.1 --eula-file run/eula.txt --for
 node tools/smoke-server.mjs --all --eula-file run/eula.txt --skip-install --force-gc
 ```
 
-EULA 文件必须已包含你的明确接受声明；测试工具不会自行接受条款。首次运行时请省略 `--skip-install`。测试工具使用 `JAVA_HOME_8_X64`、`JAVA_HOME_17_X64`、`JAVA_HOME_21_X64`（或 `JAVA8_HOME`、`JAVA17_HOME`、`JAVA21_HOME`），并回退到 `/usr/lib/jvm/java-<version>-openjdk`。
+EULA 文件必须已包含你的明确接受声明；测试工具不会自行接受条款。首次运行时请省略 `--skip-install`。测试工具使用对应版本的 `JAVA_HOME_<版本>_X64`（8、16、17、21、25），或 `JAVA<版本>_HOME`，并回退到 `/usr/lib/jvm/java-<version>-openjdk`。
 
 `build/smoke/` 是保留的临时工作区。测试工具会覆盖测试服务器的模组和配置，使用回环监听器及有时间限制的子进程，并记录产物哈希、日志及抓取结果。切勿将生产世界或配置放在这里。临时服务器使用 `sync-chunk-writes=false`；这些测试不验证生产环境同步写入的持久性或停机耗时。
 
@@ -130,6 +144,10 @@ EULA 文件必须已包含你的明确接受声明；测试工具不会自行接
 - `adapters/templates/`：带类型的加载器事件/配置适配器，在构建时展开。
 - `adapters/resources/`：加载器专用的元数据模板。
 - `platform/`：单个选定的 Minecraft 构建，输出按目标隔离。
-- `gradle/targets.json`：构建和 CI 矩阵。
+- `gradle/targets.json`：构建和 CI 矩阵，包含加载器发布状态与 Gradle 主版本。
+- `gradle/wrapper/`、`gradle/wrapper-modern/`：独立固定的 Gradle 8/9 运行器。
+- `tools/build.mjs`：选择运行器并原样转发 Gradle 参数的统一入口。
+- `tools/targets.test.mjs`：矩阵、源码模板和已知版本分界的一致性检查。
+- `tools/smoke-launch.mjs`：服务端实际启动参数及已验证的路径兼容处理，配有逐目标测试。
 
-兼容性研究和一手来源引用见 `docs/multiversion-research.md`。
+本轮扩展的一手来源及版本分界见 `docs/version-expansion-research.md`；首批实现研究保留在 `docs/multiversion-research.md`。

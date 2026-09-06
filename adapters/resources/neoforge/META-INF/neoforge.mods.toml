@@ -1,8 +1,8 @@
-# NeoForge 1.21.1 的元数据模板，资源名为 META-INF/neoforge.mods.toml。
-# 顶层 loaderVersion 的下界 1 是 javafml 语言加载器约束；即使名称相同，也不是构建参数中的
+# NeoForge 1.20.5～1.21.5 的元数据模板，资源名为 META-INF/neoforge.mods.toml。
+# 顶层 loaderVersion 由 loaderMajor 展开，只约束 javafml 语言加载器；不是下方依赖中的
 # 完整 NeoForge loaderVersion，更不是 minecraftVersion，三者分别服务于不同兼容性检查。
 modLoader = "javafml"
-loaderVersion = "[1,)"
+loaderVersion = "[${loaderMajor},)"
 license = "MIT"
 
 # 固定模组 ID 必须与 Java 入口 MODID 和依赖表后缀一致；modVersion 由项目发布版本展开。

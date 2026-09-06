@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serverArguments } from './smoke-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -222,7 +223,7 @@ async function smoke(target) {
       if (expected.length !== 1) throw new Error(`Expected one installed unix_args.txt, found ${JSON.stringify(expected)}`);
       launch = [`@${path.relative(serverDir, expected[0])}`];
     }
-    result.launch = [java, '-Xms256M', '-Xmx2G', ...launch, 'nogui'];
+    result.launch = [java, ...serverArguments(target, serverDir, launch)];
     const proc = run(java, result.launch.slice(1), 'server.log');
     await until(() => /Done \([\d.,]+s\)!/.test(proc.output()), 'server Done', 300000, proc);
     result.checks.done = true;

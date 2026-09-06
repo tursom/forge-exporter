@@ -3,8 +3,18 @@ plugins {
     id 'base'
 }
 
-// 与各版本的 build/<target> 分开，清理根项目时不会误删其他目标产物。
-layout.buildDirectory = layout.projectDirectory.dir('build/root')
+// 游戏目标的根输出和共享模块输出都按 target 隔离，防止并行构建争用编译文件和测试 XML。
+// target=core 保留 core/build、transport-jetty/build 等原测试路径；CI 独立核心作业不受影响。
+// 同一目标不应启动多个并行构建；不同目标及 Gradle 8/9 不再共享可变输出目录。
+def selectedTarget = providers.gradleProperty('target').getOrElse('forge-1.20.1')
+layout.buildDirectory = layout.projectDirectory.dir(selectedTarget == 'core' ? 'build/root' : "build/${selectedTarget}/root")
+if (selectedTarget != 'core') {
+    subprojects { child ->
+        if (child.name != 'platform') {
+            child.layout.buildDirectory = rootProject.layout.projectDirectory.dir("build/${selectedTarget}/shared/${child.name}")
+        }
+    }
+}
 
 // 所有子项目使用同一模组版本，Minecraft 与加载器版本另由构建矩阵管理。
 allprojects {
@@ -12,6 +22,22 @@ allprojects {
     version = rootProject.property('mod_version')
     repositories {
         mavenCentral()
+    }
+}
+
+// 结构性回归检查：若后续插件配置把共享模块输出改回全局目录，构建时立即拒绝。
+// 同一 target 的重复并行调用仍需调用方避免；这里保证的是不同 target 间的隔离。
+tasks.named('check') {
+    doLast {
+        if (selectedTarget != 'core') {
+            def base = rootProject.layout.projectDirectory.dir("build/${selectedTarget}/shared").asFile.toPath().normalize()
+            subprojects.findAll { it.name != 'platform' }.each { child ->
+                def actual = child.layout.buildDirectory.get().asFile.toPath().normalize()
+                if (!actual.startsWith(base) || actual == base) {
+                    throw new GradleException("共享模块 ${child.path} 输出目录未按目标隔离：${actual}")
+                }
+            }
+        }
     }
 }
 
