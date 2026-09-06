@@ -18,6 +18,13 @@ public final class ExporterSettings {
     private final String host;
     private final int port;
     private final String unixSocketPath;
+    private final boolean reuseMinecraftPort;
+
+    /** 保留七参构造器兼容性，默认关闭 Minecraft 端口复用。 */
+    public ExporterSettings(String prefix, Map<String, String> tags, Map<String, Boolean> meters,
+                            boolean prometheusEnabled, String host, int port, String unixSocketPath) {
+        this(prefix, tags, meters, prometheusEnabled, host, port, unixSocketPath, false);
+    }
 
     /**
      * 创建一次生命周期及其后续重启共同使用的配置，不负责读取平台配置文件。
@@ -29,11 +36,13 @@ public final class ExporterSettings {
      * @param host TCP 绑定主机名或地址，由传输层解析
      * @param port TCP 端口号，范围 0 至 65535；0 请求系统分配临时端口
      * @param unixSocketPath Unix socket 路径，空字符串表示未请求；非空时需要支持它的端点
+     * @param reuseMinecraftPort 是否复用 Minecraft 绑定地址与端口；开启时不另开监听端口，host 和 port 不适用但仍校验
      * @throws NullPointerException 引用参数或映射中的键值为 null 时抛出
-     * @throws IllegalArgumentException 端口超出范围时抛出
+     * @throws IllegalArgumentException 端口超出范围，或端口复用与非空 Unix socket 路径互斥时抛出，即使端点已禁用
      */
     public ExporterSettings(String prefix, Map<String, String> tags, Map<String, Boolean> meters,
-                            boolean prometheusEnabled, String host, int port, String unixSocketPath) {
+                            boolean prometheusEnabled, String host, int port, String unixSocketPath,
+                            boolean reuseMinecraftPort) {
         this.prefix = Objects.requireNonNull(prefix, "prefix");
         this.tags = immutableCopy(tags);
         this.meters = immutableCopy(meters);
@@ -44,6 +53,10 @@ public final class ExporterSettings {
         }
         this.port = port;
         this.unixSocketPath = Objects.requireNonNull(unixSocketPath, "unixSocketPath");
+        if (reuseMinecraftPort && !unixSocketPath.isEmpty()) {
+            throw new IllegalArgumentException("prometheus.reuseMinecraftPort 与非空 prometheus.unixSocketPath 互斥，即使 prometheus.enabled 为 false 也不能同时配置");
+        }
+        this.reuseMinecraftPort = reuseMinecraftPort;
     }
 
     /** 复制而非仅包装原映射，防止调用方持有的可变引用绕过只读视图。 */
@@ -68,6 +81,8 @@ public final class ExporterSettings {
     public int getPort() { return port; }
     /** @return Unix socket 路径配置，空字符串表示未请求此传输 */
     public String getUnixSocketPath() { return unixSocketPath; }
+    /** @return 是否复用 Minecraft 绑定地址与端口，默认关闭 */
+    public boolean isReuseMinecraftPort() { return reuseMinecraftPort; }
 
     /**
      * 查询 meters 中的驼峰配置键；省略或未知的键均按默认值 true 处理。

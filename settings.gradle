@@ -8,7 +8,7 @@ pluginManagement {
 }
 
 rootProject.name = 'forge-exporter'
-include ':core'
+include ':core', ':transport-netty'
 
 // 一次 Gradle 调用只配置一个游戏版本，避免多个加载器插件和游戏依赖互相污染。
 // target=core 是不包含 Minecraft 的测试入口，仍运行现代传输和共享适配层测试。

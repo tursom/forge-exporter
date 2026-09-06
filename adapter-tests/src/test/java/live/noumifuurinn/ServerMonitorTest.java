@@ -34,6 +34,8 @@ public class ServerMonitorTest {
     @Before public void resetTransport() {
         MetricsTransport.failStart = false;
         MetricsTransport.last = null;
+        MetricsTransport.selectedServer = null;
+        MetricsTransport.selectedSettings = null;
     }
 
     /** 即使断言失败也关闭已创建的运行时，不让指标状态跨用例存活。 */
@@ -85,6 +87,42 @@ public class ServerMonitorTest {
         assertNotSame(original, MetricsTransport.last);
         assertTrue(MetricsTransport.last.started);
         assertEquals(2, server.submissions);
+    }
+
+    /** 配置重载将新传输模式与同一游戏服务器一起传入工厂，旧端点必须先关闭。 */
+    @Test public void reloadSelectsMinecraftPortAndCanReturnToDedicatedPort() {
+        AtomicBoolean reuse = new AtomicBoolean();
+        monitor = new ServerMonitor(() -> {
+            ExporterSettings base = settings();
+            return new ExporterSettings(base.getPrefix(), base.getTags(), base.getMeters(),
+                    true, base.getHost(), base.getPort(), "", reuse.get());
+        });
+        monitor.start(server);
+        assertSame(server, MetricsTransport.selectedServer);
+        assertFalse(MetricsTransport.selectedSettings.isReuseMinecraftPort());
+        MetricsTransport.Endpoint dedicated = MetricsTransport.last;
+        reuse.set(true);
+        monitor.reload();
+        assertFalse(dedicated.started);
+        assertTrue(MetricsTransport.selectedSettings.isReuseMinecraftPort());
+        assertTrue(MetricsTransport.last.started);
+        MetricsTransport.Endpoint shared = MetricsTransport.last;
+        reuse.set(false);
+        monitor.reload();
+        assertFalse(shared.started);
+        assertFalse(MetricsTransport.selectedSettings.isReuseMinecraftPort());
+        assertTrue(MetricsTransport.last.started);
+    }
+
+    /** 关闭 Prometheus 时仍可采集，但运行时不得启动任何传输端点。 */
+    @Test public void disabledPrometheusDoesNotStartEndpointWhenReuseRequested() {
+        ExporterSettings base = settings();
+        monitor = new ServerMonitor(() -> new ExporterSettings(base.getPrefix(), base.getTags(),
+                base.getMeters(), false, base.getHost(), base.getPort(), "", true));
+        monitor.start(server);
+        assertFalse(MetricsTransport.last.started);
+        assertTrue(MetricsTransport.selectedSettings.isReuseMinecraftPort());
+        assertFalse(MetricsTransport.selectedSettings.isPrometheusEnabled());
     }
 
     /**

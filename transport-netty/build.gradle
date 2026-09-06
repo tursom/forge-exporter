@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+// 旧版 Minecraft 提供 Netty，模块只编译引用，不能打包或重定位另一份运行库。
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(providers.gradleProperty('coreTestJavaVersion').getOrElse('17'))
+    }
+    jvmArgs '-Dio.netty.leakDetection.level=paranoid'
+}
+
+dependencies {
+    api project(':core')
+    compileOnly 'io.netty:netty-all:4.1.25.Final'
+    testImplementation 'io.netty:netty-all:4.1.25.Final'
+    testImplementation 'junit:junit:4.13.2'
+}

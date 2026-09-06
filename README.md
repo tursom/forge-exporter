@@ -6,7 +6,7 @@
 
 每个目标都会生成独立的 JAR。请勿安装为其他 Minecraft 版本或加载器构建的 JAR。加载器的精确固定版本记录在 `gradle/targets.json` 中；模组元数据中的版本范围有意限制为所选 Minecraft 发行版，而非未经测试的一系列发行版。
 
-`2.4.0` 的目标矩阵覆盖 33 个 Minecraft 正式版本：12 个 Forge 目标和 21 个 NeoForge 目标。其中 25 个使用稳定版加载器，8 个只能使用上游提供的 Beta 版 NeoForge。
+当前开发版本为 `2.5.0`，新增默认关闭的 Minecraft TCP 端口复用，见下文配置及 [本轮验证记录](docs/minecraft-port-reuse-validation.md)。构建矩阵延续 `2.4.0` 的 33 个 Minecraft 正式版本：12 个 Forge 目标和 21 个 NeoForge 目标。其中 25 个使用稳定版加载器，8 个只能使用上游提供的 Beta 版 NeoForge。
 
 | 加载器状态 | Minecraft 版本 | 服务端 Java |
 | --- | --- | --- |
@@ -22,7 +22,7 @@
 
 Beta 指加载器状态，不是 Minecraft 快照。即使构建和冒烟通过，也不代表这些上游 Beta 加载器具有稳定版保证；生产部署优先选择稳定版行。矩阵不包含游戏快照、预发布版或没有对应 Forge 发行物的 Minecraft 1.17。
 
-逐目标的构建和运行验证记录见 [版本扩展验证](docs/version-expansion-validation.md)。**33 个目标均已构建通过，31 个通过完整装服验收；NeoForge 1.21 和 1.21.2 因上游配置监听线程问题，重载配置后正常停机受限，未计入完整通过。** `docs/validation.md` 与 `docs/runtime-smoke.md` 保留首批 `2.3.0` 的历史验证，不将旧哈希作为新产物的证明。
+`2.4.0` 的逐目标构建和运行验证记录见 [版本扩展验证](docs/version-expansion-validation.md)。**该版本 33 个目标均已构建通过，31 个通过完整装服验收；NeoForge 1.21 和 1.21.2 因上游配置监听线程问题，重载配置后正常停机受限，未计入完整通过。** `docs/validation.md` 与 `docs/runtime-smoke.md` 保留首批 `2.3.0` 的历史验证，不将旧哈希作为新产物的证明。
 
 **NeoForge 1.21.5、1.21.6、1.21.7 的通过结果使用绝对世界路径启动参数。** 这些固定加载器使用的 NightConfig 3.8.2 存在相对路径原子写入错误。从服务端目录启动官方脚本时使用 `bash run.sh nogui --universe "$PWD/."`，末尾 `/.` 不要规范化掉。此写法仍使用同一世界；测试工具已自动应用。详细对照和限制见验证文档。
 
@@ -49,7 +49,7 @@ node --test tools/*.test.mjs
 
 游戏目标的共享模块输出位于 `build/<target>/shared/`，因此不同目标可以并行构建而不争用核心编译文件或测试报告。独立 `core` 测试入口仍使用 `core/build/`、`transport-jetty/build/` 等原路径。同一目标不要重复并行构建。
 
-将 `build/<target>/libs/forgeexporter-2.4.0-<target>.jar` 安装到服务端的 `mods/` 目录。
+将 `build/<target>/libs/forgeexporter-2.5.0-<target>.jar` 安装到服务端的 `mods/` 目录。
 `devlibs/` 中的 JAR 和 `core/build/libs/` 中的 JAR 都不是可独立使用的模组。构建会验证可安装 JAR 包含经过包名重定位的监控依赖以及正确的加载器元数据。Forge 产物在依赖打包后执行重混淆。
 
 CI 读取同一目标矩阵，并独立构建每个目标，同时在目标 Java 版本上运行共享核心测试。新增版本需要固定加载器版本、兼容的适配器以及成功的构建；只有同时验证服务端启动和指标抓取后，才能宣称该版本经过运行时测试。
@@ -67,6 +67,7 @@ server = "survival"
 
 [prometheus]
 enabled = true
+reuseMinecraftPort = false
 host = "127.0.0.1"
 port = 9225
 unixSocketPath = ""
@@ -89,6 +90,14 @@ worldSize = true
 ```
 
 历史默认绑定地址是 `0.0.0.0`，而不是上面示例中的回环地址。此端点没有身份验证；请通过绑定地址、防火墙或反向代理限制访问。唯一的端点是 `/metrics`。
+
+### 复用游戏端口
+
+设置 `prometheus.reuseMinecraftPort = true` 后，Prometheus 可直接抓取 `http://后端MC地址:游戏端口/metrics`，不再打开独立的 9225。默认 `false` 保持原行为；开关支持配置重载，且仅支持专用服务器。
+
+**复用时绑定地址沿用 Minecraft，`prometheus.host` 和 `port` 不参与绑定。** 该模式无鉴权，应让 Prometheus 在可信内网访问后端，使用网络规则限制后端入口。mc-gateway 对外代理游戏并不自动转发后端指标，其自身 `/metrics` 也不受此开关影响。本次没有修改 mc-gateway。
+
+`reuseMinecraftPort=true` 与非空 `unixSocketPath` 互斥。关闭 `prometheus.enabled` 会关闭监控端点，但不关闭游戏端口。复用模式支持 HTTP/1 GET/HEAD 和 gzip，每请求关闭连接，不支持 HTTPS、HTTP/2 或 WebSocket。资源限制、分流设计和测试方法见 [端口复用说明](docs/minecraft-port-reuse.md)。
 
 Java 17/21/25 目标保留 Jetty TCP、gzip 和 Unix 域套接字支持。在 Java 8（Forge 1.16.5）和 Java 16（Forge 1.17.1）上，请将 `unixSocketPath` 留空并使用 TCP；在这两个目标上配置 Unix 套接字会产生明确的启动错误。在 Windows 上，现代传输实现会回退到 TCP，因为该传输实现不支持 Windows 上的 Unix 套接字。
 
@@ -127,6 +136,7 @@ JVM 内存、GC、线程及处理器指标使用 Micrometer 现有的绑定器�
 
 ```sh
 node tools/smoke-server.mjs --target forge-1.20.1 --eula-file run/eula.txt --force-gc
+node tools/smoke-server.mjs --target forge-1.20.1 --reuse-minecraft-port --eula-file run/eula.txt --force-gc
 node tools/smoke-server.mjs --all --eula-file run/eula.txt --skip-install --force-gc
 ```
 
@@ -139,6 +149,8 @@ EULA 文件必须已包含你的明确接受声明；测试工具不会自行接
 - `core/`：兼容 Java 8 的指标、快照、生命周期和 TCP 传输实现；不导入 Minecraft 或加载器类。
 - `adapter-tests/`：使用游戏及传输测试替身，对共享服务端适配器进行生命周期测试；真实加载器的链接兼容性由平台构建和冒烟测试检查。
 - `transport-jetty/`：Java 17+ 传输实现，包含 Unix 套接字支持。
+- `transport-netty/`：Java 8 兼容的游戏 TCP 端口复用、HTTP 分流与独立工作队列。
+- `adapters/network/`、`adapters/access/`：类型化的游戏监听器访问和加载器专用 AT。
 - `adapters/common/`：所有目标共用的服务端线程采样逻辑。
 - `adapters/versioned/`：各发行版之间的 Minecraft 公共 API 差异。
 - `adapters/templates/`：带类型的加载器事件/配置适配器，在构建时展开。

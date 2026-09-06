@@ -61,8 +61,11 @@ tasks.withType(JavaCompile).configureEach {
     }
 }
 
+// AT 在编译和安装后使用同一份内容；只开放父监听器列表，避免引入 Mixin/refmap 版本链。
+def accessFile = rootProject.file("adapters/access/${selected.loader == 'forge' ? (selected.legacyLifecycle ? 'forge-legacy' : 'forge') : 'neoforge'}.cfg")
 if (selected.loader == 'forge') {
     minecraft {
+        accessTransformer = accessFile
         mappings channel: 'official', version: selected.minecraftVersion
         // 禁用普通薄 JAR 的默认重映射，后面仅重映射并分发包含依赖的 Shadow JAR。
         reobf = false
@@ -71,11 +74,13 @@ if (selected.loader == 'forge') {
         minecraft "net.minecraftforge:forge:${selected.minecraftVersion}-${selected.loaderVersion}"
     }
 } else if (selected.loader == 'neogradle') {
+    minecraft.accessTransformers.file(accessFile)
     dependencies {
         implementation "net.neoforged:neoforge:${selected.loaderVersion}"
     }
 } else {
     neoForge {
+        accessTransformers.from(accessFile)
         version = selected.loaderVersion
         mods {
             forgeexporter {
@@ -100,6 +105,11 @@ configurations {
 }
 dependencies {
     embedded project(':core')
+    // 只内置端口复用实现，Netty 为 compileOnly，由 Minecraft 提供实际运行库。
+    embedded project(':transport-netty')
+    // 部分 Minecraft 拆分版 Netty 不带 HTTP codec；只补该模块并重定位其包，
+    // 不打包另一套 Channel/Buffer/EventLoop，也不替换游戏已有的 Netty。
+    embedded('io.netty:netty-codec-http:4.1.25.Final') { transitive = false }
     if (selected.java >= 17) {
         embedded project(':transport-jetty')
     }
@@ -163,6 +173,7 @@ def generatedAdapters = tasks.register('generateAdapters', Sync) {
 // 将任务提供者作为源码目录也建立了生成源码先于编译的任务依赖。
 sourceSets.main {
     java.setSrcDirs([rootProject.file('adapters/common/java'),
+                     rootProject.file('adapters/network/java'),
                      rootProject.file("adapters/versioned/${selected.sourceVariant}"),
                      rootProject.file("adapters/transport/${selected.java >= 17 ? 'jetty' : 'jdk'}"), generatedAdapters])
     resources.setSrcDirs([rootProject.file("adapters/resources/${selected.resourceTemplate ?: selected.template}")])
@@ -184,6 +195,10 @@ def resourceParameters = [
     dataPackFormatKey: selected.packFormatKeyStyle == 'enum' ? 'forge:server_data_pack_format' : 'forge:data_pack_format'
 ]
 tasks.named('processResources') {
+    from(accessFile) {
+        into 'META-INF'
+        rename { 'accesstransformer.cfg' }
+    }
     inputs.properties(resourceParameters)
     filesMatching([metadataPath, 'pack.mcmeta']) {
         expand(resourceParameters)
@@ -203,7 +218,7 @@ tasks.named('jar') {
 }
 // 第三方库统一移到本模组命名空间，避免整合包中其他版本的同名库发生类加载冲突。
 // 重定位不是字节码降级；Java 版本是否兼容仍须逐类检查。
-def relocatedPackages = ['io.micrometer', 'io.prometheus', 'org.HdrHistogram', 'org.LatencyUtils',
+def relocatedPackages = ['io.netty.handler.codec.http', 'io.micrometer', 'io.prometheus', 'org.HdrHistogram', 'org.LatencyUtils',
                          'com.google.protobuf', 'org.eclipse.jetty', 'org.slf4j']
 def relocationRoot = "${project.group}.lib"
 def installableJar = tasks.named('shadowJar') {
@@ -215,6 +230,8 @@ def installableJar = tasks.named('shadowJar') {
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/INDEX.LIST'
     exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+    // netty-codec-http 还附带 RTSP/SPDY 包；此功能只提供 HTTP，不带入无关协议类。
+    exclude 'io/netty/handler/codec/rtsp/**', 'io/netty/handler/codec/spdy/**'
     relocatedPackages.each { namespace ->
         relocate namespace, "${relocationRoot}.${namespace}"
     }
@@ -249,6 +266,8 @@ def verifyArchive = tasks.register('verifyArchive') {
             // 逐项确认入口、核心和 Prometheus 运行库存在；现代目标还必须包含 Jetty。
             def required = [
                 metadataPath,
+                'META-INF/accesstransformer.cfg',
+                'live/noumifuurinn/MinecraftPortAccess.class',
                 'live/noumifuurinn/ForgeExporter.class',
                 'live/noumifuurinn/Config.class',
                 'live/noumifuurinn/MinecraftSnapshots.class',
@@ -256,6 +275,8 @@ def verifyArchive = tasks.register('verifyArchive') {
                 'live/noumifuurinn/MetricsTransport.class',
                 'live/noumifuurinn/exporter/ExporterRuntime.class',
                 'live/noumifuurinn/exporter/ExporterSettings.class',
+                'live/noumifuurinn/exporter/MinecraftPortMetricsEndpoint.class',
+                "${relocationPath}/io/netty/handler/codec/http/HttpServerCodec.class".toString(),
                 "${relocationPath}/io/micrometer/prometheusmetrics/PrometheusMeterRegistry.class".toString(),
                 "${relocationPath}/io/prometheus/metrics/model/registry/PrometheusRegistry.class".toString()
             ]
@@ -278,6 +299,9 @@ def verifyArchive = tasks.register('verifyArchive') {
             if (!missing.empty) {
                 throw new GradleException("Incomplete installable archive ${archive.name}: missing ${missing}")
             }
+            if (zip.getInputStream(zip.getEntry('META-INF/accesstransformer.cfg')).getText('UTF-8') != accessFile.getText('UTF-8')) {
+                throw new GradleException('安装包 Access Transformer 与编译配置不一致')
+            }
             if (isForge) {
                 def pack = new JsonSlurper().parseText(zip.getInputStream(zip.getEntry('pack.mcmeta')).getText('UTF-8')).pack
                 // 检查加载器真正读取的键名，而非仅校验一组可能已被忽略的旧字段数值。
@@ -294,7 +318,7 @@ def verifyArchive = tasks.register('verifyArchive') {
                 throw new GradleException('Mod metadata does not declare the selected Minecraft/mod version')
             }
             // 防止把游戏/加载器打入模组，也防止某个内置库漏做包名重定位。
-            def forbiddenPrefixes = ['net/minecraft/', 'net/minecraftforge/', 'net/neoforged/', 'cpw/mods/'] +
+            def forbiddenPrefixes = ['io/netty/', 'net/minecraft/', 'net/minecraftforge/', 'net/neoforged/', 'cpw/mods/'] +
                 relocatedPackages.collect { it.replace('.', '/') + '/' }
             def leaked = names.findAll { name ->
                 name.endsWith('.class') && forbiddenPrefixes.any { name.startsWith(it) }

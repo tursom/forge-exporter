@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.function.Supplier;
 import live.noumifuurinn.exporter.ExporterSettings;
 import live.noumifuurinn.exporter.MetricsEndpoint;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * 适配层测试专用的传输工厂，替换按 Java 版本选取的 jdk/jetty 同名生产实现。
@@ -13,9 +14,13 @@ import live.noumifuurinn.exporter.MetricsEndpoint;
 final class MetricsTransport {
     static boolean failStart;
     static Endpoint last;
+    static MinecraftServer selectedServer;
+    static ExporterSettings selectedSettings;
 
     /** 每次返回新替身，使测试可以识别重载是否真正替换了旧端点。 */
-    static MetricsEndpoint create() {
+    static MetricsEndpoint create(MinecraftServer server, ExporterSettings settings) {
+        selectedServer = server;
+        selectedSettings = settings;
         last = new Endpoint();
         return last;
     }

@@ -66,6 +66,8 @@ for (const [name, target] of Object.entries(matrix)) {
       `adapters/templates/${sampling}/live/noumifuurinn/MinecraftSnapshots.java`,
       `adapters/versioned/${target.sourceVariant}/live/noumifuurinn/WorldIdentity.java`,
       `adapters/transport/${target.java >= 17 ? 'jetty' : 'jdk'}/live/noumifuurinn/MetricsTransport.java`,
+      `adapters/network/java/live/noumifuurinn/MinecraftPortAccess.java`,
+      `adapters/access/${forge ? (target.legacyLifecycle ? 'forge-legacy' : 'forge') : 'neoforge'}.cfg`,
       `adapters/resources/${resources}/META-INF/${metadata}`,
     ]) assert.ok(existsSync(join(root, file)), file);
   });

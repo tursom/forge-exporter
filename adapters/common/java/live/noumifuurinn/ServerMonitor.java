@@ -41,7 +41,7 @@ public final class ServerMonitor {
         this.server = server;
         try {
             activeSettings = settings.get();
-            runtime = new ExporterRuntime(activeSettings, MetricsTransport.create());
+            runtime = new ExporterRuntime(activeSettings, MetricsTransport.create(server, activeSettings));
             runtime.start();
             update();
             LOGGER.info("Forge Exporter started");

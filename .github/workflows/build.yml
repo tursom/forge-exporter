@@ -44,7 +44,7 @@ jobs:
       - name: 测试核心、传输和共享适配层
         run: bash gradlew -Ptarget=core build --stacktrace
       - name: 在 Java 8 上验证旧版运行兼容性
-        run: bash gradlew -Ptarget=core -PcoreTestJavaVersion=8 :core:test --stacktrace
+        run: bash gradlew -Ptarget=core -PcoreTestJavaVersion=8 :core:test :transport-netty:test --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,6 +52,7 @@ jobs:
           path: |
             core/build/reports/tests/
             transport-jetty/build/reports/tests/
+            transport-netty/build/reports/tests/
             adapter-tests/build/reports/tests/
           if-no-files-found: warn
 

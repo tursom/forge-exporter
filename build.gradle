@@ -43,7 +43,7 @@ tasks.named('check') {
 
 // 仅依赖本次已包含的子项目：纯核心测试不需要解析或下载 Minecraft。
 tasks.named('build') {
-    dependsOn ':core:build'
+    dependsOn ':core:build', ':transport-netty:build'
     if (findProject(':adapter-tests') != null) {
         dependsOn ':adapter-tests:build'
     }
@@ -57,7 +57,7 @@ tasks.named('build') {
 
 // clean 与本次目标保持一致，不遍历删除其他版本的独立构建目录。
 tasks.named('clean') {
-    dependsOn ':core:clean'
+    dependsOn ':core:clean', ':transport-netty:clean'
     if (findProject(':adapter-tests') != null) {
         dependsOn ':adapter-tests:clean'
     }

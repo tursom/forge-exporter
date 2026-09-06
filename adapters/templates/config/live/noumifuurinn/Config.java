@@ -22,6 +22,7 @@ public final class Config {
             .define("tags", () -> com.electronwill.nightconfig.core.Config.of(TomlFormat.instance()),
                     Config::validTags);
     private static final ${specType}.BooleanValue ENABLED;
+    private static final ${specType}.BooleanValue REUSE_MINECRAFT_PORT;
     private static final ${specType}.ConfigValue<String> HOST;
     private static final ${specType}.IntValue PORT;
     private static final ${specType}.ConfigValue<String> UNIX_SOCKET_PATH;
@@ -31,9 +32,15 @@ public final class Config {
     static {
         // 此分组控制 HTTP 暴露，不关闭核心采集；host 默认监听所有 IPv4 接口，部署时应配合访问控制。
         // 配置文件端口限定 1 至 65535，默认 9225；核心设置允许的临时端口 0 不对该配置入口开放。
-        // unixSocketPath 为空时用 TCP；非空时由所选传输决定支持情况，Java 17+ 的 Jetty 优先使用 Unix。
+        // 未复用时，unixSocketPath 为空表示 TCP；非空时由所选传输决定支持情况，Java 17+ 的 Jetty 优先使用 Unix。
         BUILDER.push("prometheus");
         ENABLED = BUILDER.define("enabled", true);
+        REUSE_MINECRAFT_PORT = BUILDER
+                .comment("默认关闭；开启后复用本后端 Minecraft 服务端的绑定地址与端口，不额外监听 9225 或其他独立端口",
+                        "指标接口不鉴权；沿用 Minecraft 绑定地址，请通过网络访问控制限制访问",
+                        "开启时既有 host 和 port 配置不适用、将被忽略，但仍保留值校验",
+                        "与非空 unixSocketPath 互斥，即使 enabled 为 false 也拒绝冲突配置")
+                .define("reuseMinecraftPort", false);
         HOST = BUILDER.define("host", "0.0.0.0");
         PORT = BUILDER.defineInRange("port", 9225, 1, 65535);
         UNIX_SOCKET_PATH = BUILDER.define("unixSocketPath", "");
@@ -78,6 +85,6 @@ public final class Config {
         Map<String, Boolean> meters = new LinkedHashMap<>();
         METERS.forEach((key, value) -> meters.put(key, value.get()));
         return new ExporterSettings(PREFIX.get(), tags, meters, ENABLED.get(), HOST.get(), PORT.get(),
-                UNIX_SOCKET_PATH.get());
+                UNIX_SOCKET_PATH.get(), REUSE_MINECRAFT_PORT.get());
     }
 }
